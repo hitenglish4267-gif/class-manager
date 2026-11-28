@@ -44,13 +44,15 @@ async function renderDetail(main, id) {
   const back = h('button', { class: 'btn small ghost', onclick: async () => { await outbox.flushAll(); renderCurricula(main); } }, icon('left'), '진도표 목록');
   const head = h('section', { class: 'card card-pad' });
   if (isDir()) {
-    const save = () => outbox.put(`cur:${id}`, '/api/admin/curriculum', { id, name: name.value, course_id: Number(course.value) || null, cycle: cycle.checked }, 800);
+    const save = () => outbox.put(`cur:${id}`, '/api/admin/curriculum', { id, name: name.value, course_id: Number(course.value) || null, cycle: cycle.checked, cc4: cc4.value }, 800);
+    const cc4 = h('textarea', { class: 'input', rows: 2, value: cur.cc4 || '', placeholder: '예: 과거시제 5W1H(의문사)', oninput: () => save() });
     const name = h('input', { class: 'input', value: cur.name, oninput: save });
     const course = h('select', { class: 'input', onchange: save }, h('option', { value: '' }, '과정 고르기'), S.meta.courses.map((c) => h('option', { value: c.id, selected: c.id === cur.course_id }, c.name)));
     const cycle = h('input', { type: 'checkbox', checked: !!cur.cycle, onchange: save });
     head.append(h('div', { class: 'grid2' },
       h('label', { class: 'field' }, h('span', { class: 'lbl' }, '진도표 이름'), name),
       h('label', { class: 'field' }, h('span', { class: 'lbl' }, '과정'), course)),
+    h('label', { class: 'field mt' }, h('span', { class: 'lbl' }, '4CC (Target grammar) — 이 교재 전체에 공통이면 여기에, 차시마다 다르면 차시의 4CC 칸에'), cc4),
     h('div', { class: 'row mt' }, h('label', { class: 'switch' }, cycle, '순환 — 마지막 차시가 끝나면 1차시부터 다시'),
       h('span', { class: 'savest small', 'data-save': `cur:${id}`, style: { marginLeft: 'auto' } })));
   } else {
@@ -71,14 +73,16 @@ async function renderDetail(main, id) {
     } }, '진도표 지우기')) : null;
 
   const rows = d.lessons.map((l) => {
-    if (!isDir()) return h('tr', null, h('td', { class: 'num' }, fmt(l.seq)), h('td', null, h('b', null, l.title)), h('td', { class: 'small', style: { whiteSpace: 'pre-line' } }, l.content), h('td', { class: 'small', style: { whiteSpace: 'pre-line' } }, l.homework));
+    if (!isDir()) return h('tr', null, h('td', { class: 'num' }, fmt(l.seq)), h('td', null, h('b', null, l.title), [l.theme, l.story, l.grammar].some(Boolean) ? h('div', { class: 'tiny muted' }, [l.theme && `Theme: ${l.theme}`, l.story && `Story: ${l.story}`, l.grammar && `Grammar: ${l.grammar}`].filter(Boolean).join(' · ')) : null), h('td', { class: 'small', style: { whiteSpace: 'pre-line' } }, l.content), h('td', { class: 'small', style: { whiteSpace: 'pre-line' } }, l.homework));
     const key = `les:${l.id}`;
-    const save = () => outbox.put(key, '/api/admin/lesson', { id: l.id, curriculum_id: id, seq: seq.value, title: title.value, content: content.value, homework: hw.value }, 1000);
+    const save = () => outbox.put(key, '/api/admin/lesson', { id: l.id, curriculum_id: id, seq: seq.value, title: title.value, content: content.value, homework: hw.value, theme: theme.value, story: story.value, grammar: grammar.value, cc4: lcc4.value }, 1000);
+    const mini = (v, ph) => h('input', { class: 'input mini', value: v || '', placeholder: ph, oninput: () => save() });
+    const theme = mini(l.theme, 'Theme'), story = mini(l.story, 'Story'), grammar = mini(l.grammar, 'Grammar'), lcc4 = mini(l.cc4, '4CC');
     const seq = h('input', { class: 'input', value: fmt(l.seq), style: { width: '64px', textAlign: 'center' }, inputmode: 'decimal', oninput: save });
     const title = h('input', { class: 'input', value: l.title, oninput: save });
     const content = h('textarea', { class: 'input', rows: 2, value: l.content, oninput: save });
     const hw = h('textarea', { class: 'input', rows: 2, value: l.homework, oninput: save });
-    const tr = h('tr', null, h('td', null, seq), h('td', null, title), h('td', null, content), h('td', null, hw),
+    const tr = h('tr', null, h('td', null, seq), h('td', null, title, h('div', { class: 'mini-grid' }, theme, story, grammar, lcc4)), h('td', null, content), h('td', null, hw),
       h('td', null, h('button', { class: 'icon-btn', 'aria-label': '차시 지우기', onclick: async () => {
         if (!(await confirmBox('이 차시를 지울까요?', `${fmt(l.seq)}. ${l.title}`, '지우기', true))) return;
         await api('/api/admin/lesson', { id: l.id, delete: true }); tr.remove();
@@ -88,7 +92,7 @@ async function renderDetail(main, id) {
   const table = h('section', { class: 'card mt' }, h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
     h('thead', null, h('tr', null, h('th', null, '순서'), h('th', null, '차시 이름'), h('th', null, '수업 내용'), h('th', null, '숙제'), isDir() ? h('th', null, '') : null)),
     h('tbody', null, rows.length ? rows : h('tr', null, h('td', { colspan: 5, class: 'muted' }, '차시가 없어요. "엑셀·붙여넣기로 불러오기"를 눌러 주세요.'))))),
-  isDir() ? h('div', { class: 'tiny muted', style: { padding: '8px 14px 12px' } }, '칸을 고치면 1초 뒤 자동 저장돼요. 순서 번호는 1부터가 아니어도, 건너뛰어도 괜찮아요 (작은 번호부터 차례로 진행).') : null);
+  isDir() ? h('div', { class: 'tiny muted', style: { padding: '8px 14px 12px' } }, '차시 이름 아래 Theme·Story·Grammar·4CC 칸을 채우면 성장 리포트의 다음 계획(Weekly Plan)에 자동으로 들어가요. 엑셀로 올릴 때 Theme·Story·Grammar·4CC 열을 넣어도 돼요. 칸을 고치면 1초 뒤 자동 저장돼요. 순서 번호는 1부터가 아니어도, 건너뛰어도 괜찮아요 (작은 번호부터 차례로 진행).') : null);
   main.replaceChildren(h('div', { class: 'toolbar' }, back), head, tools, table);
   const off = outbox.on((key) => { const el = document.querySelector(`[data-save="${CSS.escape(key)}"]`); if (el) { const s = saveLabel(key); el.className = 'savest small ' + s.cls; el.textContent = s.text; } });
   S.stopPoll = () => off();
@@ -117,7 +121,7 @@ export function openImport(cur, done) {
     } });
     const out = h('div');
     const saveBtn = h('button', { class: 'btn primary', disabled: true, onclick: save }, '저장하기');
-    const LABEL = { seq: '순서', title: '차시 이름', content: '수업 내용', homework: '숙제' };
+    const LABEL = { seq: '순서', title: '차시 이름', content: '수업 내용', homework: '숙제', theme: 'Theme', story: 'Story', grammar: 'Grammar', cc4: '4CC' };
     function preview() {
       const L = parsed.lessons;
       saveBtn.disabled = !L.length;

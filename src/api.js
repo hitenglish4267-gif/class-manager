@@ -11,7 +11,7 @@ import { renderTemplate, checkKakaoFields, kakaoVariables, kakaoFieldText } from
 import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY_KINDS } from './defaults.js';
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
-import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, PLAN_FIELDS } from './growth.js';
+import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, autoPlan, PLAN_FIELDS } from './growth.js';
 
 const SESSION_DAYS = 60;
 
@@ -397,7 +397,7 @@ async function reportGet(env, me, url) {
   const facts = JSON.parse(r.facts || '{}');
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to) : [];
-  const plan = await planFor(env, r.student_id, r.kind, r.ref);
+  const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
   const base = String(settings.base_url || '').replace(/\/+$/, '');
   return {
     id: r.id, student: r.student_name, student_id: r.student_id, kind: r.kind, ref: r.ref, status: r.status, source: r.source, model: r.model, error: r.error, edited: !!r.edited,
@@ -676,7 +676,11 @@ async function saveCurriculum(env, body) {
   const name = String(body.name || '').trim();
   if (!name) throw bad('진도표 이름을 적어 주세요');
   const vals = [name, body.course_id ? Number(body.course_id) : null, body.cycle === false || body.cycle === 0 ? 0 : 1, kstNow().stamp];
-  if (body.id) { await run(env, 'UPDATE curricula SET name=?, course_id=?, cycle=?, updated_at=? WHERE id=?', ...vals, Number(body.id)); return { ok: true, id: Number(body.id) }; }
+  if (body.id) {
+    await run(env, 'UPDATE curricula SET name=?, course_id=?, cycle=?, updated_at=? WHERE id=?', ...vals, Number(body.id));
+    if (body.cc4 != null) await run(env, 'UPDATE curricula SET cc4 = ? WHERE id = ?', String(body.cc4).slice(0, 1000), Number(body.id));
+    return { ok: true, id: Number(body.id) };
+  }
   return { ok: true, id: (await run(env, 'INSERT INTO curricula (name, course_id, cycle, updated_at) VALUES (?,?,?,?)', ...vals)).meta.last_row_id };
 }
 
@@ -691,8 +695,9 @@ async function importCurriculum(env, body) {
   if (body.mode === 'append') base = (await first(env, 'SELECT COALESCE(MAX(seq), 0) AS m FROM lessons WHERE curriculum_id = ?', id)).m;
   lessons.forEach((l, i) => {
     const seq = l.seq != null && l.seq !== '' && !isNaN(Number(l.seq)) ? Number(l.seq) + (body.mode === 'append' && Number(l.seq) <= base ? base : 0) : base + i + 1;
-    stmts.push(env.DB.prepare('INSERT INTO lessons (curriculum_id, seq, title, content, homework) VALUES (?, ?, ?, ?, ?)')
-      .bind(id, seq, String(l.title || '').trim() || `${seq}차시`, String(l.content || '').trim(), String(l.homework || '').trim()));
+    stmts.push(env.DB.prepare('INSERT INTO lessons (curriculum_id, seq, title, content, homework, theme, story, grammar, cc4) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, seq, String(l.title || '').trim() || `${seq}차시`, String(l.content || '').trim(), String(l.homework || '').trim(),
+        String(l.theme || '').trim(), String(l.story || '').trim(), String(l.grammar || '').trim(), String(l.cc4 || '').trim()));
   });
   for (let i = 0; i < stmts.length; i += 80) await env.DB.batch(stmts.slice(i, i + 80));
   await run(env, 'UPDATE curricula SET updated_at = ? WHERE id = ?', kstNow().stamp, id);
@@ -703,9 +708,10 @@ async function saveLesson(env, body) {
   if (body.delete) { await run(env, 'DELETE FROM lessons WHERE id = ?', Number(body.id)); return { ok: true }; }
   const seq = Number(body.seq);
   if (isNaN(seq)) throw bad('차시 번호는 숫자로 적어 주세요');
-  const vals = [seq, String(body.title || '').trim(), String(body.content || ''), String(body.homework || '')];
-  if (body.id) { await run(env, 'UPDATE lessons SET seq=?, title=?, content=?, homework=? WHERE id=?', ...vals, Number(body.id)); return { ok: true, id: Number(body.id) }; }
-  return { ok: true, id: (await run(env, 'INSERT INTO lessons (seq, title, content, homework, curriculum_id) VALUES (?,?,?,?,?)', ...vals, Number(body.curriculum_id))).meta.last_row_id };
+  const vals = [seq, String(body.title || '').trim(), String(body.content || ''), String(body.homework || ''),
+    String(body.theme || ''), String(body.story || ''), String(body.grammar || ''), String(body.cc4 || '')];
+  if (body.id) { await run(env, 'UPDATE lessons SET seq=?, title=?, content=?, homework=?, theme=?, story=?, grammar=?, cc4=? WHERE id=?', ...vals, Number(body.id)); return { ok: true, id: Number(body.id) }; }
+  return { ok: true, id: (await run(env, 'INSERT INTO lessons (seq, title, content, homework, theme, story, grammar, cc4, curriculum_id) VALUES (?,?,?,?,?,?,?,?,?)', ...vals, Number(body.curriculum_id))).meta.last_row_id };
 }
 
 async function lessonsOf(env, url) {
@@ -880,10 +886,13 @@ export async function handleApi(request, env, ctx, url, version) {
       const ctx = await buildDay(env, kstNow().date, { allDays: true, teacherId: me.role === 'teacher' ? me.id : null });
       const rows = await all(env, 'SELECT class_id, fields FROM class_plans WHERE kind = ? AND ref = ?', kind, ref);
       const saved = new Map(rows.map((r) => { let f = {}; try { f = JSON.parse(r.fields || '{}'); } catch { /* */ } return [r.class_id, f]; }));
-      return { kind, ref, fields: PLAN_FIELDS, classes: ctx.classes.filter((c) => c.type !== 'individual').map((c) => {
-        const books = (c.tracks || []).filter((t) => t.name && !t.free).map((t) => t.name).join(', ');
-        return { id: c.id, name: c.name, saved: saved.has(c.id), fields: saved.get(c.id) || { class: c.name, book: books } };
-      }) };
+      const period = periodOfKind(await getSettings(env), REPORT_KIND[kind], ref);
+      const out = [];
+      for (const c of ctx.classes.filter((x) => x.type !== 'individual')) {
+        const auto = await autoPlan(env, c.id, period).catch(() => null) || { class: c.name };
+        out.push({ id: c.id, name: c.name, saved: saved.has(c.id), fields: saved.get(c.id) || auto, auto });
+      }
+      return { kind, ref, fields: PLAN_FIELDS, classes: out };
     },
     'POST /api/plans': async () => {
       if (!(await teacherOwnsClass(env, me, body.class_id))) throw new HttpError(403, '내 반이 아니에요');
