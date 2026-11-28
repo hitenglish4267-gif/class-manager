@@ -6,8 +6,8 @@ export async function loadCurricula(env, ids) {
   const list = [...new Set(ids.filter(Boolean))];
   const map = new Map();
   if (!list.length) return map;
-  const curs = await all(env, 'SELECT id, name, course_id, cycle FROM curricula WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(list));
-  const lessons = await all(env, 'SELECT id, curriculum_id, seq, title, content, homework FROM lessons WHERE curriculum_id IN (SELECT value FROM json_each(?)) ORDER BY curriculum_id, seq, id', JSON.stringify(list));
+  const curs = await all(env, 'SELECT * FROM curricula WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(list));
+  const lessons = await all(env, 'SELECT * FROM lessons WHERE curriculum_id IN (SELECT value FROM json_each(?)) ORDER BY curriculum_id, seq, id', JSON.stringify(list));
   for (const c of curs) map.set(c.id, { ...c, lessons: [] });
   for (const l of lessons) map.get(l.curriculum_id)?.lessons.push(l);
   return map;

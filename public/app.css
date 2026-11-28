@@ -364,3 +364,6 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 /* 메시지 종류 탭이 많아도 화면이 옆으로 밀리지 않게 */
 .toolbar > .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .toolbar > .seg::-webkit-scrollbar { display: none; }
+
+.mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
+.input.mini { padding: 5px 8px; font-size: 12.5px; }

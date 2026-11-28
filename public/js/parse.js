@@ -156,6 +156,10 @@ export async function readTableFile(file) {
 
 // ───────── 진도표 칸 맞추기 ─────────
 const CUR_HEAD = [
+  ['cc4', /(4\s*cc|target\s*grammar|타겟\s*문법)/i],
+  ['theme', /(theme|테마)/i],
+  ['story', /(story|스토리)/i],
+  ['grammar', /(grammar|그래머|문법)/i],
   ['homework', /(숙제|과제|homework|\bhw\b)/i],
   ['content', /(수업\s*내용|학습\s*내용|내용|활동|content|activity)/i],
   ['title', /(차시\s*(이름|명)|단원|unit|제목|레슨|lesson|chapter|챕터|title|주제|교재\s*범위|범위|진도)/i],
@@ -187,7 +191,7 @@ export function mapCurriculum(rows) {
   let lessons = body.map((r) => {
     const get = (k) => (cols[k] !== undefined ? String(r[cols[k]] ?? '').trim() : '');
     const label = get('seq');
-    return { label, seq: numIn(label), title: get('title').replace(/\s*\n\s*/g, ' '), content: get('content'), homework: get('homework') };
+    return { label, seq: numIn(label), title: get('title').replace(/\s*\n\s*/g, ' '), content: get('content'), homework: get('homework'), theme: get('theme'), story: get('story'), grammar: get('grammar'), cc4: get('cc4') };
   }).filter((l) => l.title || l.content || l.homework);
   // 번호가 없거나 겹치면 순서대로 다시 매기기 (원래 표시는 이름에 남김)
   const seqs = lessons.map((l) => l.seq);
@@ -196,7 +200,7 @@ export function mapCurriculum(rows) {
     let title = l.title;
     if (!title) title = l.label || '';
     if (dup && l.label && !title.includes(l.label)) title = `${l.label} ${title}`.trim();
-    return { seq: dup ? i + 1 : l.seq, title: title || `${dup ? i + 1 : l.seq}차시`, content: l.content, homework: l.homework };
+    return { seq: dup ? i + 1 : l.seq, title: title || `${dup ? i + 1 : l.seq}차시`, content: l.content, homework: l.homework, theme: l.theme, story: l.story, grammar: l.grammar, cc4: l.cc4 };
   });
   return { lessons, columns: cols };
 }

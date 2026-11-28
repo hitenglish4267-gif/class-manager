@@ -8,6 +8,7 @@ import { worksForReport, typeLabel } from './works.js';
 import { all, first, run, getSettings } from './db.js';
 import { addDays, dateShort, dowOf, kstNow, randomToken } from './util.js';
 import { oneLine } from './progress.js';
+import { buildDay } from './context.js';
 import { DEFAULT_EVAL, DEFAULT_GROWTH } from './defaults.js';
 
 export { DEFAULT_EVAL, DEFAULT_GROWTH };
@@ -77,12 +78,44 @@ export const PLAN_FIELDS = [
   ['class', 'Class name'], ['book', 'Book'], ['theme', 'Theme'], ['story', 'Story'], ['grammar', 'Grammar'],
   ['cc4', '4CC (Target grammar)'], ['writing', 'Writing (영어홀릭)'], ['etc', '기타'],
 ];
-export async function planFor(env, studentId, rkind, ref) {
+const isWritingBook = (name) => /홀릭|writing|라이팅/i.test(String(name || ''));
+/** 반의 다음 기간 첫 수업 날 진도로 Weekly Plan 자동 채우기 (진도표의 Theme·Story·Grammar·4CC, 영어홀릭 진도) */
+export async function autoPlan(env, classId, period) {
+  const cls = await first(env, 'SELECT * FROM classes WHERE id = ?', Number(classId));
+  if (!cls) return null;
+  // 기간이 끝난 다음 날부터 이 반 수업 요일 중 첫날
+  let d = addDays(period.to, 1);
+  for (let i = 0; i < 21; i++, d = addDays(d, 1)) if (String(cls.days || '').split(',').includes(String(dowOf(d)))) break;
+  const ctx = await buildDay(env, d, { classId: cls.id, allDays: true });
+  const c = ctx.classes[0];
+  if (!c) return null;
+  const out = { class: c.name };
+  const lessonOf = (t) => { const cur = ctx.curricula.get(t.curriculum_id); return cur && cur.lessons.find((l) => l.id === t.progress.lesson_id); };
+  const tracks = (c.tracks || []).filter((t) => !t.free && t.curriculum_id);
+  const main = tracks.find((t) => !isWritingBook(t.name) && t.key === 'm') || tracks.find((t) => !isWritingBook(t.name));
+  if (main) {
+    const l = lessonOf(main) || {};
+    const cur = ctx.curricula.get(main.curriculum_id) || {};
+    Object.assign(out, { book: main.name, theme: l.theme || '', story: l.story || l.title || '', grammar: l.grammar || '', cc4: l.cc4 || cur.cc4 || '' });
+  }
+  const w = tracks.filter((t) => isWritingBook(t.name)).map((t) => { const l = lessonOf(t); return l ? l.title : ''; }).filter(Boolean);
+  if (w.length) out.writing = w.join(' / ');
+  return out;
+}
+
+export async function planFor(env, studentId, rkind, ref, settings) {
   const mk = MSG_KIND[rkind];
   if (!mk) return null;
-  const row = await first(env, `SELECT p.fields FROM class_plans p JOIN students s ON s.class_id = p.class_id WHERE s.id = ? AND p.kind = ? AND p.ref = ?`, Number(studentId), mk, ref).catch(() => null);
-  if (!row) return null;
-  try { const f = JSON.parse(row.fields || '{}'); return PLAN_FIELDS.some(([k]) => String(f[k] || '').trim() && k !== 'class') ? f : null; } catch { return null; }
+  const st = await first(env, 'SELECT class_id FROM students WHERE id = ?', Number(studentId)).catch(() => null);
+  if (!st || !st.class_id) return null;
+  const row = await first(env, 'SELECT fields FROM class_plans WHERE class_id = ? AND kind = ? AND ref = ?', st.class_id, mk, ref).catch(() => null);
+  let f = null;
+  if (row) { try { f = JSON.parse(row.fields || '{}'); } catch { f = null; } }
+  // 직접 적은 계획이 없으면 진도표·오늘 수업 기록으로 자동
+  if (!f) {
+    try { f = await autoPlan(env, st.class_id, periodOfKind(settings || await getSettings(env), rkind, ref)); } catch { f = null; }
+  }
+  return f && PLAN_FIELDS.some(([k]) => k !== 'class' && String(f[k] || '').trim()) ? f : null;
 }
 function planHtml(plan, L) {
   if (!plan) return '';
@@ -728,7 +761,7 @@ export async function processQueue(env, opts = {}) {
     const facts = JSON.parse(r.facts || '{}');
     const stamp = kstNow().stamp;
     try {
-      const plan = await planFor(env, r.student_id, r.kind, r.ref);
+      const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
       if (plan) facts.plan = plan;
       const { content, model } = await aiWrite(env, settings, facts);
       await run(env, "UPDATE reports SET ai = ?, source = 'ai', model = ?, status = 'ready', error = '', tries = tries + 1, updated_at = ? WHERE id = ?", JSON.stringify(content), model, stamp, r.id);
@@ -1043,7 +1076,7 @@ export async function reportPage(env, request, token) {
   const facts = JSON.parse(r.facts || '{}');
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to).catch(() => []) : [];
-  const plan = await planFor(env, r.student_id, r.kind, r.ref);
+  const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
   return new Response(reportHtml(settings, r, facts, c, { works, plan }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 /** 리포트 속 결과물 사진: 리포트 비밀번호를 통과한 경우에만 */

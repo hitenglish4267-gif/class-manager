@@ -453,11 +453,12 @@ async function openPlans(kind, ref, onDone) {
   try { D = await api(`/api/plans?kind=${kind}&ref=${ref}`); } catch (e) { toast(e.message, true); return; }
   sheet('반별 다음 계획 (Weekly Plan)', () => {
     const wrap = h('div', { class: 'stack' },
-      h('div', { class: 'note small' }, '반마다 다음 기간 수업 계획을 적어 두면, 그 반 학생들의 성장 리포트 "다음 학습 예정" 칸에 표처럼 들어가요. 빈칸은 리포트에 나오지 않아요. 입력하면 자동 저장돼요. 이미 AI가 쓴 리포트에도 바로 보여요.'));
+      h('div', { class: 'note small' }, '반마다 다음 기간 첫 수업의 진도로 자동으로 채워져요 (진도표의 Theme·Story·Grammar·4CC, 영어홀릭 진도). 따로 적지 않아도 리포트에 들어가요. 고치고 싶으면 여기서 고치면 그대로 저장돼요. 빈칸은 리포트에 나오지 않아요.'));
     if (!D.classes.length) wrap.append(h('div', { class: 'card empty' }, '그룹 반이 없어요.'));
     for (const c of D.classes) {
       const f = { ...c.fields };
-      const st = h('span', { class: 'tiny muted' }, c.saved ? '저장됨' : '');
+      const st = h('span', { class: 'tiny muted' }, c.saved ? '저장됨 (직접 적음)' : '자동 (진도표·수업 기록)');
+      const inputs = {};
       const save = debounce(async () => {
         st.textContent = '저장 중…';
         try { await api('/api/plans', { class_id: c.id, kind, ref, fields: f }); st.textContent = '저장됨'; } catch (e) { st.textContent = '저장 실패'; toast(e.message, true); }
@@ -465,8 +466,13 @@ async function openPlans(kind, ref, onDone) {
       const body = h('div', { class: 'stack mt-s' + (c.saved ? '' : ' hidden') }, ...D.fields.map(([k, label]) => {
         const multi = k === 'cc4' || k === 'writing' || k === 'etc' || k === 'grammar';
         const inp = h(multi ? 'textarea' : 'input', { class: 'input', rows: multi ? 2 : undefined, value: f[k] || '', placeholder: label, oninput: () => { f[k] = inp.value; save(); } });
+        inputs[k] = inp;
         return h('label', { class: 'field' }, h('span', { class: 'lbl' }, `■ ${label}`), inp);
       }));
+      body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: async () => {
+        for (const [k] of D.fields) { f[k] = (c.auto || {})[k] || ''; if (inputs[k]) inputs[k].value = f[k]; }
+        await api('/api/plans', { class_id: c.id, kind, ref, fields: f }); st.textContent = '진도표에서 다시 채웠어요';
+      } }, '진도표·수업 기록으로 다시 채우기')));
       wrap.append(h('div', { class: 'card card-pad' },
         h('div', { class: 'row', style: { cursor: 'pointer' }, onclick: () => body.classList.toggle('hidden') }, h('b', null, c.name), st, h('span', { class: 'grow' }), h('span', { class: 'tiny muted' }, c.saved ? '열기 ▾' : '계획 적기 ▾')),
         body));
