@@ -6,7 +6,7 @@ import { parseDelimited, readTableFile, mapStudents, studentsFromPdf } from './p
 import { refreshTitle } from './main.js';
 
 let A = null; // 관리 데이터
-const SECTIONS = [['aca', '학원'], ['teachers', '선생님'], ['courses', '과정'], ['classes', '반'], ['students', '학생'], ['hw', '숙제 버튼'], ['tpl', '메시지 문구'], ['cushion', '쿠션 멘트'], ['send', '발송 방식'], ['schedule', '발송 일정'], ['att', '출결 알림'], ['evalitems', '평가 항목'], ['growth', '성장 리포트'], ['media', '사진·영상'], ['export', '기록 내려받기']];
+const SECTIONS = [['aca', '학원'], ['teachers', '선생님'], ['courses', '과정'], ['classes', '반'], ['students', '학생'], ['hw', '숙제 버튼'], ['tpl', '메시지 문구'], ['cushion', '쿠션 멘트'], ['send', '발송 방식'], ['schedule', '발송 일정'], ['att', '출결 알림'], ['pamus', 'PAMUS 문장 은행'], ['evalitems', '평가 항목'], ['growth', '성장 리포트'], ['media', '사진·영상'], ['export', '기록 내려받기']];
 
 function setSetting(key, value, delay = 800) {
   A.settings[key] = value;
@@ -20,7 +20,7 @@ export async function renderAdmin(main) {
   try { A = await api('/api/admin'); S.meta = await api('/api/meta'); } catch (e) { main.replaceChildren(h('div', { class: 'note bad' }, e.message)); return; }
   const nav = h('div', { class: 'admin-nav' }, SECTIONS.map(([id, l]) => h('button', { class: 'tab', onclick: () => $(`#sec-${id}`).scrollIntoView({ behavior: 'smooth' }) }, l)));
   main.replaceChildren(nav,
-    h('div', { class: 'stack' }, secAcademy(), secTeachers(), secCourses(), secClasses(), secStudents(), secHw(), secTemplates(), secCushions(), secSend(), secSchedule(), secAtt(), secEvalItems(), secGrowth(), secMedia(), secExport()));
+    h('div', { class: 'stack' }, secAcademy(), secTeachers(), secCourses(), secClasses(), secStudents(), secHw(), secTemplates(), secCushions(), secSend(), secSchedule(), secAtt(), secPamus(), secEvalItems(), secGrowth(), secMedia(), secExport()));
   const off = outbox.on((key) => {
     if (!key.startsWith('set:')) return;
     const st = saveState.get(key);
@@ -351,7 +351,7 @@ function importStudents(draw) {
 function secHw() {
   const btns = h('textarea', { class: 'input', rows: 8, value: (A.settings.hw_buttons || []).join('\n'), oninput: () => setSetting('hw_buttons', btns.value.split('\n').map((x) => x.trim()).filter(Boolean)) });
   const reasons = h('textarea', { class: 'input', rows: 4, value: (A.settings.reasons || []).join('\n'), oninput: () => setSetting('reasons', reasons.value.split('\n').map((x) => x.trim()).filter(Boolean)) });
-  const T = A.settings.tests = { kinds: ['Voca', 'Weekly', 'Monthly'], pass: 80, ...(A.settings.tests || {}) };
+  const T = A.settings.tests = { kinds: ['Vocabulary', 'Unit', 'Final'], pass: 70, ...(A.settings.tests || {}) };
   const saveTests = () => { setSetting('tests', { ...T }); S.meta.tests = { ...T }; };
   const kinds = h('textarea', { class: 'input', rows: 3, value: (T.kinds || []).join('\n'), oninput: () => { T.kinds = kinds.value.split('\n').map((x) => x.trim()).filter(Boolean); saveTests(); } });
   const pass = h('input', { class: 'input', type: 'number', min: 0, max: 100, value: T.pass, style: { maxWidth: '120px' }, oninput: () => { T.pass = Number(pass.value) || 0; saveTests(); } });
@@ -623,6 +623,45 @@ function secEvalItems() {
   draw();
   return section('evalitems', '학습 평가 항목',
     h('div', { class: 'note small' }, '선생님이 "학습 평가" 화면에서 누르는 항목이에요. 8가지 버튼(매우 잘함 ~ 진도 보류)은 고정이고, 항목은 자유롭게 바꿀 수 있어요.'), box);
+}
+
+// ───────── PAMUS 문장 은행 ─────────
+function secPamus() {
+  const box = h('div', null, h('div', { class: 'tiny muted' }, '불러오는 중…'));
+  let chips = [], dom = '';
+  const COLS = [['label', '관찰 칩 (선생님이 누름)', 1], ['diagnosis', '리포트 진단 문장', 2], ['remedy', '학원 보완 문장', 2], ['home', '가정 부탁 문장', 2]];
+  async function load() {
+    try { chips = (await api('/api/admin/pamus-chips')).chips; } catch (e) { box.replaceChildren(h('div', { class: 'note bad' }, e.message)); return; }
+    if (!dom && chips.length) dom = chips[0].domain;
+    draw();
+  }
+  function draw() {
+    const doms = [...new Set(chips.map((c) => c.domain))];
+    const list = chips.filter((c) => c.domain === dom);
+    const card = (c) => {
+      const key = `chip:${c.id}`;
+      const save = () => outbox.put(key, '/api/admin/pamus-chip', { ...c }, 1000);
+      const inp = (k, rows, ph) => { const el = h(rows > 1 ? 'textarea' : 'input', { class: 'input', rows: rows > 1 ? rows : undefined, value: c[k] || '', placeholder: ph, oninput: () => { c[k] = el.value; save(); } }); return el; };
+      return h('div', { class: 'card card-pad mt-s', style: { opacity: c.active ? 1 : 0.55 } },
+        h('div', { class: 'row' }, inp('part', 1, '세부 항목 (없으면 비움)'), inp('grade', 1, '등급 A~D / 좋음·관리 필요'), inp('apply', 1, '적용 반'),
+          h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!c.active, onchange: (e) => { c.active = e.target.checked ? 1 : 0; save(); draw(); } }), '사용'),
+          h('button', { class: 'icon-btn', 'aria-label': '칩 지우기', onclick: async () => {
+            if (!(await confirmBox('이 칩을 지울까요?', `"${c.label}" — 이미 기록한 평가는 리포트에 그대로 남아요. 잠시 안 쓰려면 "사용"만 끄세요.`, '지우기', true))) return;
+            await api('/api/admin/pamus-chip', { id: c.id, delete: true }); chips = chips.filter((x) => x !== c); draw();
+          } }, icon('trash'))),
+        ...COLS.map(([k, label, rows]) => h('label', { class: 'field mt-s' }, h('span', { class: 'lbl' }, label), inp(k, rows))));
+    };
+    box.replaceChildren(
+      h('div', { class: 'chips' }, doms.map((d) => h('button', { class: 'chip-btn' + (d === dom ? ' on' : ''), onclick: () => { dom = d; draw(); } }, `${d} (${chips.filter((c) => c.domain === d).length})`))),
+      ...list.map(card),
+      h('button', { class: 'btn small mt', onclick: async () => {
+        const nc = { domain: dom || 'Vocabulary', part: '', grade: 'B', label: '새 관찰 칩', diagnosis: '', remedy: '', apply: list[0] ? list[0].apply : '전 반', home: '', active: 1 };
+        try { const r = await api('/api/admin/pamus-chip', nc); chips.push({ ...nc, id: r.id }); draw(); } catch (e) { toast(e.message, true); }
+      } }, icon('plus'), `${dom} 칩 추가`));
+  }
+  load();
+  return section('pamus', 'PAMUS 문장 은행',
+    h('div', { class: 'note small' }, '선생님이 "학습 평가"에서 A~D를 누르면 뜨는 관찰 칩과, 성장 리포트에 그대로 들어가는 문장이에요. 고치면 1초 뒤 자동 저장되고, 다음에 만드는 리포트부터 바뀐 문장이 들어가요. 적용 반: 전 반 / 파닉스 제외 전 반 / 파머스 스텔라 / 예비중등·리딩 중심 / 예비중등 / 파닉스 / 영어홀릭 Achievement'), box);
 }
 
 // ───────── 주간 성장 리포트 ─────────
