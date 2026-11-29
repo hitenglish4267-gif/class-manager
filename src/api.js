@@ -11,6 +11,7 @@ import { renderTemplate, checkKakaoFields, kakaoVariables, kakaoFieldText } from
 import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY_KINDS } from './defaults.js';
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
+import { pamusDay, savePamusGrades, savePamusAreas, savePamusTrack, savePamusStyle, loadChips, saveChip, TRACKS } from './pamus.js';
 import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, autoPlan, PLAN_FIELDS } from './growth.js';
 
 const SESSION_DAYS = 60;
@@ -381,7 +382,8 @@ async function evalsGet(env, me, url) {
     };
   });
   const d = await evalDay(env, settings, classId, date, students);
-  return { date, class: { id: cls.id, name: cls.name, time: cls.time }, students, noteFields: NOTE_FIELDS, ...d };
+  const pamus = await pamusDay(env, classId, date, students.map((s) => s.id));
+  return { date, class: { id: cls.id, name: cls.name, time: cls.time }, students, noteFields: NOTE_FIELDS, ...d, pamus };
 }
 
 // ───────── 주간 성장 리포트 ─────────
@@ -866,6 +868,29 @@ export async function handleApi(request, env, ctx, url, version) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date))) throw bad('날짜가 올바르지 않아요');
       return { ok: true, saved_at: await saveDayNote(env, me, body.date, Number(body.student_id), body.fields) };
     },
+    'POST /api/pamus': async () => {
+      await assertStudent(env, me, body.student_id);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date))) throw bad('날짜가 올바르지 않아요');
+      return { ok: true, saved_at: await savePamusGrades(env, me, body.date, Number(body.student_id), body.grades, body.book) };
+    },
+    'POST /api/pamus/areas': async () => {
+      if (!(await teacherOwnsClass(env, me, body.class_id))) throw new HttpError(403, '내 반이 아니에요');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date))) throw bad('날짜가 올바르지 않아요');
+      await savePamusAreas(env, String(body.date), body.class_id, body.areas);
+      return { ok: true, saved_at: kstNow().stamp };
+    },
+    'POST /api/pamus/track': async () => {
+      if (!(await teacherOwnsClass(env, me, body.class_id))) throw new HttpError(403, '내 반이 아니에요');
+      try { await savePamusTrack(env, body.class_id, String(body.track)); } catch (e) { throw bad(e.message); }
+      return { ok: true };
+    },
+    'POST /api/pamus/style': async () => {
+      await assertStudent(env, me, body.student_id);
+      if (!/^\d{4}-\d{2}$/.test(String(body.month))) throw bad('달이 올바르지 않아요');
+      return { ok: true, fields: await savePamusStyle(env, me, String(body.month), Number(body.student_id), body.fields), saved_at: kstNow().stamp };
+    },
+    'GET /api/admin/pamus-chips': async () => { directorOnly(me); return { chips: await loadChips(env, { activeOnly: false }), tracks: TRACKS }; },
+    'POST /api/admin/pamus-chip': async () => { directorOnly(me); try { return await saveChip(env, body); } catch (e) { throw bad(e.message); } },
     'GET /api/report': () => reportGet(env, me, url),
     'POST /api/report/edit': () => reportEdit(env, me, body),
     'POST /api/report/regenerate': () => reportRegenerate(env, me, body),

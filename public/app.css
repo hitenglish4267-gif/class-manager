@@ -367,3 +367,19 @@ code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 
 .mini-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; }
 .input.mini { padding: 5px 8px; font-size: 12.5px; }
+
+/* PAMUS 평가 */
+.pm-area { padding: 7px 0; border-top: 1px dashed var(--line); }
+.pm-row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; }
+.pm-name { font-size: 13.5px; font-weight: 600; }
+.pm-gs { display: flex; gap: 6px; flex-wrap: wrap; }
+.pm-g { min-width: 44px; min-height: 36px; border: 1.5px solid var(--line-2); border-radius: 10px; background: var(--surface); font: inherit; font-weight: 700; cursor: pointer; color: var(--ink-2); padding: 0 10px; }
+.pm-g.pa[aria-pressed="true"] { background: #bfe6a5; border-color: #6aa84f; color: #1d3b12; }
+.pm-g.pb[aria-pressed="true"] { background: #c5dcff; border-color: #5b8fd8; color: #14305e; }
+.pm-g.pc[aria-pressed="true"] { background: #ffe58f; border-color: #c9a227; color: #4d3b00; }
+.pm-g.pd[aria-pressed="true"] { background: #ffc9a3; border-color: #d97a3a; color: #5a2a08; }
+.pm-chips { margin: 6px 0 0 158px; }
+.chip-btn.small { padding: 4px 10px; font-size: 12.5px; }
+.pm-memo { margin: 6px 0 0 158px; width: calc(100% - 158px); padding: 6px 10px; font-size: 13px; }
+.pm-att { margin-top: 8px; } .pm-att summary { cursor: pointer; font-size: 13px; color: var(--ink-2); font-weight: 600; padding: 4px 0; }
+@media (max-width: 560px) { .pm-row { grid-template-columns: 1fr; gap: 4px; } .pm-chips, .pm-memo { margin-left: 0; width: 100%; } }

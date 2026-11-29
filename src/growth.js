@@ -9,6 +9,7 @@ import { all, first, run, getSettings } from './db.js';
 import { addDays, dateShort, dowOf, kstNow, randomToken } from './util.js';
 import { oneLine } from './progress.js';
 import { buildDay } from './context.js';
+import { pamusRange, pamusFacts, pamusSections, pamusBrief, pamusDiagHtml, pamusText, loadChips, PAMUS_CSS } from './pamus.js';
 import { DEFAULT_EVAL, DEFAULT_GROWTH } from './defaults.js';
 
 export { DEFAULT_EVAL, DEFAULT_GROWTH };
@@ -207,7 +208,8 @@ async function rangeData(env, from, to) {
     all(env, "SELECT student_id, date, type, comment FROM works WHERE date >= ? AND date <= ? AND include = 1 AND comment != '' ORDER BY date, id", from, to).catch(() => []),
   ]);
   const by = (rows, key = 'student_id') => { const m = new Map(); for (const r of rows) { if (!m.has(r[key])) m.set(r[key], []); m.get(r[key]).push(r); } return m; };
-  return { days: by(days), tests: by(tests), evals: by(evals), notes: by(notes), media: by(media), works: by(works), logs: new Map(logs.map((l) => [`${l.date}|${l.target}`, l])), classLogs: byClassDay(logs), studentLogs: byClassDay(logs, 's') };
+  const pamus = await pamusRange(env, from, to).catch(() => ({ grades: new Map(), styles: new Map() }));
+  return { pamus, days: by(days), tests: by(tests), evals: by(evals), notes: by(notes), media: by(media), works: by(works), logs: new Map(logs.map((l) => [`${l.date}|${l.target}`, l])), classLogs: byClassDay(logs), studentLogs: byClassDay(logs, 's') };
 }
 
 function evalSummary(rows, itemName) {
@@ -335,12 +337,13 @@ export function buildFacts(settings, s, cur, prev, period) {
     prev_notes: { mistakes: prevNotes.filter((n) => n.mistakes).map((n) => String(n.mistakes).trim()), extra_need: prevNotes.filter((n) => n.extra_need).map((n) => String(n.extra_need).trim()) },
     media,
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
+    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id)) : null,
   };
 }
 
 function hasData(f) {
   return f.progress.length || f.tests.length || f.areas.length || f.attendance.present + f.attendance.late + f.attendance.absent
-    || Object.values(f.notes).some((a) => a.length) || (f.works || []).length;
+    || Object.values(f.notes).some((a) => a.length) || (f.works || []).length || !!f.pamus;
 }
 
 /** 리포트 행을 만들거나 사실만 최신으로 (AI 문장은 그대로) */
@@ -349,6 +352,7 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   const prevW = { from: w.prevFrom, to: w.prevTo };
   const [cur, prev, hist] = await Promise.all([rangeData(env, w.from, w.to), rangeData(env, prevW.from, prevW.to),
     all(env, 'SELECT student_id, date, kind, correct, total FROM tests WHERE date >= ? AND date <= ? AND correct IS NOT NULL AND total > 0 ORDER BY date', addDays(w.to, -180), w.to)]);
+  cur.chipMap = new Map((await loadChips(env, { activeOnly: false }).catch(() => [])).map((c) => [c.id, c]));
   cur.history = new Map();
   for (const t of hist) { if (!cur.history.has(t.student_id)) cur.history.set(t.student_id, []); cur.history.get(t.student_id).push(t); }
   // 진도 기록에 교재 이름 붙이기
@@ -377,7 +381,7 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
 }
 
 // ───────── AI로 문장 쓰기 ─────────
-const SECTION_KEYS = ['overview', 'skills', 'concepts', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'next_week', 'home_tips', 'consult_points', 'teacher_comment'];
+const SECTION_KEYS = ['overview', 'skills', 'concepts', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'next_week', 'home_tips', 'consult_points', 'teacher_comment', 'director_note'];
 const LIST_KEYS = new Set(['skills', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'home_tips', 'consult_points']);
 export const SKILL_AREAS = ['어휘', '읽기', '쓰기', '문법', '말하기·듣기', '학습 습관'];
 export const SKILL_LEVELS = ['도입', '발전', '안정', '심화'];
@@ -539,6 +543,7 @@ export function briefFor(f) {
   notesOut('수업 중 선생님 한마디', n.comments);
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
+  if (f.pamus) add(pamusBrief(f.pamus));
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
   if (f.prev_notes?.extra_need?.length) add(`${prevWord(w)} 보강이 필요했던 내용: ${f.prev_notes.extra_need.join(' / ')} (보강 후 나아졌는지 비교)`);
   return L.join('\n');
@@ -713,11 +718,13 @@ export async function polishAll(env, settings, facts, content, base) {
   const same = (a, b) => JSON.stringify(a || '') === JSON.stringify(b || '');
   const empty = (v) => (Array.isArray(v) ? !v.length : !String(v || '').trim());
   // 원장님이 손댄 칸만 다듬어요 (AI가 쓴 그대로인 칸은 건드리지 않아 빨라요)
-  const keys = SECTION_KEYS.filter((k) => !empty(src[k]) && (!orig || !same(src[k], orig[k])));
+  const keys = SECTION_KEYS.filter((k) => k !== 'director_note' && !empty(src[k]) && (!orig || !same(src[k], orig[k])));
   const out = { ...src };
   const res = await Promise.all(keys.map((k) => polishField(env, settings, facts, k, Array.isArray(src[k]) ? src[k].join('\n') : src[k]).then((v) => [k, v]).catch(() => [k, src[k]])));
   for (const [k, v] of res) out[k] = v;
-  return { content: refineContent(out, facts), changed: keys };
+  const rc = refineContent(out, facts);
+  rc.director_note = src.director_note || '';
+  return { content: rc, changed: keys };
 }
 
 /** AI를 못 쓸 때: 기록만으로 정리 (지어내지 않고, 기록을 날짜·평가와 함께 문장으로 옮기기만) */
@@ -794,6 +801,7 @@ export function refineContent(c, f) {
   const n = f.notes || {};
   const out = { ...c };
   if (f.period && f.period.unit !== 'consult') out.consult_points = [];
+  out.director_note = ''; // 원장 한마디는 원장님이 직접 (AI가 쓰지 않음)
   // 성은 빼고 이름으로 (김예나는 → 예나는)
   const full = String(f.student || '').trim();
   if (/^[가-힣]{3,4}$/.test(full)) {
@@ -852,7 +860,10 @@ export function reportText(settings, facts, c, plan) {
   sec(`${labelsOf(W).cur} 학습 진도`, [...(facts.progress || []).map((p) => `${dateShort(p.date)} ${p.done}`), c.concepts]);
   sec(`${labelsOf(W).cur} 시험 결과`, (facts.tests || []).map((t) => `${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`));
   sec('학습 성취도', c.overview);
-  sec('영역별 학습 진단', (c.skills || []).map((x) => { const p = String(x).split('|'); return p.length >= 3 ? `${p[0]} (${p[1]} 단계): ${p.slice(2).join(' ')}` : x; }));
+  const ps = pamusSections(facts.pamus);
+  if (ps && ps.diag.length) sec('영역별 진단', pamusText(ps));
+  else sec('영역별 학습 진단', (c.skills || []).map((x) => { const p = String(x).split('|'); return p.length >= 3 ? `${p[0]} (${p[1]} 단계): ${p.slice(2).join(' ')}` : x; }));
+  if (ps) { sec('학습 모습', ps.look.join(' ')); sec('학원에서 하는 보완', ps.remedy); }
   sec('잘하고 있는 부분', c.strengths);
   sec(`${prevWord(W)}보다 성장한 부분`, c.growth);
   sec('조금 더 연습이 필요한 부분', c.practice);
@@ -861,7 +872,8 @@ export function reportText(settings, facts, c, plan) {
   sec('학원에서 추가로 지도할 부분', c.academy_plan);
   sec(`${labelsOf(W).next} 학습 목표`, c.goals);
   sec(`${labelsOf(W).next} 학습 예정`, [...planText(plan), c.next_week].filter(Boolean));
-  sec('가정에서 도와주시면 좋은 부분', c.home_tips);
+  sec('가정에서 도와주시면 좋은 부분', ps && ps.home.length ? ps.home : c.home_tips);
+  sec('원장 한마디', c.director_note);
   sec('상담 때 함께 이야기 나눌 부분', c.consult_points);
   sec('선생님 코멘트', c.teacher_comment);
   sec('학습 결과물', (facts.works || []).map((w) => `${dateShort(w.date)} ${w.type}: ${w.comment}`));
@@ -973,23 +985,28 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
   const wsrc = opts.workSrc || ((w) => `/r/${esc(r.token)}/w/${esc(w.token)}`);
   const works = (opts.works || []).length ? `<div class="works">${opts.works.map((w) => `<figure class="work"><a href="${wsrc(w)}" target="_blank" rel="noopener"><img src="${wsrc(w)}" loading="lazy" alt="${esc(typeLabel(w.type))}"></a><figcaption><div class="wt">${esc(dateShort(w.date))} · ${esc(typeLabel(w.type))}</div>${w.comment ? `<p>${esc(w.comment)}</p>` : ''}</figcaption></figure>`).join('')}</div>` : '';
+  const ps = pamusSections(facts.pamus);
+  const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
+  const remedyHtml = ps && ps.remedy.length ? `<h3>학원에서 하는 보완</h3>${ul(ps.remedy)}` : '';
   const badge = r.source === 'rule' ? '<div class="note">이번 리포트는 AI 없이 수업 기록만으로 정리했어요.</div>' : '';
   const body = [
     sec('학생 이름 및 학습 기간', head),
     sec(`${labelsOf(W).cur} 학습 진도`, prog + p(c.concepts)),
     sec(`${labelsOf(W).cur} 시험 결과`, tests ? testChart(facts.test_series, W) + tests : ''),
     sec('학습 성취도', ach),
-    sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
+    ps && ps.diag.length ? sec('영역별 진단', pamusDiagHtml(ps), 'skills-sec') : sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
+    sec(`${callName(facts.student)}의 학습 모습`, look, 'mint'),
     sec('우리 아이가 잘하고 있는 부분', ul(c.strengths), 'mint'),
     sec(`${prevWord(W)}보다 성장한 부분`, ul(c.growth), 'sky'),
     sec('조금 더 연습이 필요한 부분', ul(c.practice), 'lemon'),
     sec('이해가 부족하거나 어려워하는 학습 개념', ul(c.weak_concepts), 'peach'),
-    sec('학원에서 추가로 지도할 부분', academy, 'lilac'),
+    sec('학원에서 추가로 지도할 부분', remedyHtml + academy, 'lilac'),
     sec(`${labelsOf(W).next} 학습 목표`, goalsHtml(c.goals), 'sky'),
     sec(`${labelsOf(W).next} 학습 예정 내용`, planHtml(opts.plan, labelsOf(W)) + (p(c.next_week) || p(facts.next_plan ? `다음에는 ${facts.next_plan}을(를) 학습할 예정이에요.` : ''))),
-    sec('가정에서 함께 도와주시면 좋은 부분', ul(c.home_tips)),
+    sec('가정에서 함께 도와주시면 좋은 부분', ul(ps && ps.home.length ? ps.home : c.home_tips)),
     sec('상담 때 함께 이야기 나눌 부분', ul(c.consult_points), 'lilac'),
     sec('선생님의 특별 코멘트', p(c.teacher_comment), 'note-sec'),
+    sec('원장 한마디', c.director_note ? `<p class="dnote">${esc(c.director_note).replace(/\n/g, '<br>')}</p>` : '', 'note-sec'),
     sec('학습 결과물 및 활동 사진', works + photos),
   ].join('');
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -1027,6 +1044,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .chart svg{width:100%;max-width:560px;height:auto;display:block}.chart .ax{font-size:10px;fill:#8a8ea0}.chart .lb{font-size:11px;font-weight:600;fill:#2b2a33}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#52514e;margin-bottom:4px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bar{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;margin:6px 0;font-size:13px}.bl{color:#6b6f80}.bt{background:#f0eef6;border-radius:6px;height:14px;overflow:hidden}.bf{display:block;height:100%;border-radius:0 4px 4px 0}.bv{font-weight:700;text-align:right}
+${PAMUS_CSS}
 @media print{body{background:#fff}.tools{display:none}main{padding:0}.sec{border-color:#e6e3ee}}
 </style></head><body><main>
 ${opts.noTools ? '' : '<div class="tools"><button onclick="window.print()">PDF 저장 · 인쇄</button></div>'}

@@ -118,6 +118,7 @@ export async function ensureSchema(env) {
   for (const sql of MIGRATIONS) { try { await env.DB.prepare(sql).run(); } catch { /* 이미 있음 */ } }
   try { await fixAttLateOnce(env); } catch (e) { console.error('fixAttLate', e); }
   try { await approvalOnlyOnce(env); } catch (e) { console.error('approvalOnly', e); }
+  try { const { pamusOnce } = await import('./pamus.js'); await pamusOnce(env); } catch (e) { console.error('pamus', e); }
   ready = true;
 }
 
@@ -136,7 +137,7 @@ export const DEFAULT_SETTINGS = {
     hw5_on: true, hw5_auto: false,
   },
   att_alerts: { late: false, absent: false, arrive: false },
-  tests: { kinds: ['Voca', 'Weekly', 'Monthly'], pass: 80 },
+  tests: { kinds: ['Vocabulary', 'Unit', 'Final'], pass: 70 },
   solapi_auth: { mode: 'apikey', test_ok_at: null },
   sms_templates: DEFAULT_SMS,
   cushions: DEFAULT_CUSHIONS,
