@@ -43,6 +43,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS works_token ON works(token);
 
 // 반 하나에 진도표 여러 개 (예: 월·수·목 실버스텔라, 화·금 영어홀릭)
 const MIGRATIONS = [
+  // 읽기 줄이기 (D1 무료 한도: 하루 500만 행) — 날짜·상태로 찾는 표에 색인
+  'CREATE INDEX IF NOT EXISTS media_date ON media(date, status)',
+  'CREATE INDEX IF NOT EXISTS works_date ON works(date)',
+  'CREATE INDEX IF NOT EXISTS messages_status ON messages(status)',
+  'CREATE INDEX IF NOT EXISTS reports_status ON reports(status, id)',
+  'CREATE INDEX IF NOT EXISTS sessions_exp ON sessions(expires)',
   "ALTER TABLE classes ADD COLUMN cur_days TEXT DEFAULT ''",
   "ALTER TABLE classes ADD COLUMN tracks TEXT DEFAULT ''",
   "ALTER TABLE students ADD COLUMN solo INTEGER DEFAULT 0",

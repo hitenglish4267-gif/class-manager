@@ -80,9 +80,8 @@ export function computeProgress(assign, cur, todayLog, prevLog, advance = 0) {
 export async function loadLogs(env, targets, date) {
   const list = JSON.stringify([...new Set(targets)]);
   const today = await all(env, 'SELECT * FROM logs WHERE date = ? AND target IN (SELECT value FROM json_each(?))', date, list);
-  const prev = await all(env, `SELECT l.* FROM logs l JOIN (
-      SELECT target, MAX(date) AS d FROM logs WHERE date < ? AND target IN (SELECT value FROM json_each(?)) GROUP BY target
-    ) m ON l.target = m.target AND l.date = m.d`, date, list);
+  // 진도표마다 바로 전 기록 한 줄만 (색인으로 한 줄씩 — 전체 기록을 훑지 않게)
+  const prev = (await Promise.all([...new Set(targets)].map((t) => all(env, 'SELECT * FROM logs WHERE target = ? AND date < ? ORDER BY date DESC LIMIT 1', t, date)))).flat();
   return { today: new Map(today.map((r) => [r.target, r])), prev: new Map(prev.map((r) => [r.target, r])) };
 }
 
