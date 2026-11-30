@@ -873,9 +873,8 @@ export function reportText(settings, facts, c, plan) {
   sec(`${labelsOf(W).next} 학습 목표`, c.goals);
   sec(`${labelsOf(W).next} 학습 예정`, [...planText(plan), c.next_week].filter(Boolean));
   sec('가정에서 도와주시면 좋은 부분', ps && ps.home.length ? ps.home : c.home_tips);
-  sec('원장 한마디', c.director_note);
   sec('상담 때 함께 이야기 나눌 부분', c.consult_points);
-  sec('선생님 코멘트', c.teacher_comment);
+  sec('선생님 한마디', [c.teacher_comment, c.director_note].filter(Boolean).join('\n'));
   sec('학습 결과물', (facts.works || []).map((w) => `${dateShort(w.date)} ${w.type}: ${w.comment}`));
   return L.join('\n\n');
 }
@@ -1005,8 +1004,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
     sec(`${labelsOf(W).next} 학습 예정 내용`, planHtml(opts.plan, labelsOf(W)) + (p(c.next_week) || p(facts.next_plan ? `다음에는 ${facts.next_plan}을(를) 학습할 예정이에요.` : ''))),
     sec('가정에서 함께 도와주시면 좋은 부분', ul(ps && ps.home.length ? ps.home : c.home_tips)),
     sec('상담 때 함께 이야기 나눌 부분', ul(c.consult_points), 'lilac'),
-    sec('선생님의 특별 코멘트', p(c.teacher_comment), 'note-sec'),
-    sec('원장 한마디', c.director_note ? `<p class="dnote">${esc(c.director_note).replace(/\n/g, '<br>')}</p>` : '', 'note-sec'),
+    sec('선생님 한마디', p([c.teacher_comment, c.director_note].filter(Boolean).join('\n')), 'note-sec'),
     sec('학습 결과물 및 활동 사진', works + photos),
   ].join('');
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
