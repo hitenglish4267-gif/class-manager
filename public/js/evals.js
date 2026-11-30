@@ -83,8 +83,11 @@ function trackCard() {
   const sel = h('select', { class: 'input', style: { width: 'auto' }, onchange: async () => {
     try { await api('/api/pamus/track', { class_id: classId, track: sel.value }); toast('평가 영역을 바꿨어요'); load(); } catch (e) { toast(e.message, true); }
   } }, P.tracks.map(([k, l]) => h('option', { value: k, selected: k === P.track }, l)));
-  return h('section', { class: 'card card-pad' }, h('div', { class: 'row' }, h('b', null, `${D.class.name} 평가 영역`), sel,
-    h('span', { class: 'tiny muted' }, '반에 맞게 한 번만 골라 두면 그 반 영역과 관찰 칩만 나와요.')));
+  const age = h('select', { class: 'input', style: { width: 'auto' }, onchange: async () => {
+    try { await api('/api/pamus/track', { class_id: classId, age: age.value }); P.age = age.value; toast('학년을 바꿨어요. 리포트의 가정 부탁 문장이 학년에 맞게 바뀌어요'); } catch (e) { toast(e.message, true); }
+  } }, P.ages.map(([k, l]) => h('option', { value: k, selected: k === P.age }, l)));
+  return h('section', { class: 'card card-pad' }, h('div', { class: 'row' }, h('b', null, `${D.class.name} 평가 영역`), sel, age),
+    h('div', { class: 'tiny muted mt-s' }, '반에 맞게 한 번만 골라 두면 그 반 영역과 관찰 칩만 나와요. 학년에 따라 리포트의 "가정에서 도와주실 일"이 바뀌어요 (고학년·중등은 생각을 묻는 엄마의 한마디로).'));
 }
 function areaPicker() {
   const P = D.pamus;

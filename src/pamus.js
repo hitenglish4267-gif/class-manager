@@ -10,7 +10,36 @@ export const PAMUS_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pamus_days (date TEXT, class_id INTEGER, areas TEXT, updated_at TEXT, PRIMARY KEY(date, class_id))`,
   `CREATE TABLE IF NOT EXISTS pamus_styles (month TEXT, student_id INTEGER, fields TEXT, teacher_id INTEGER, updated_at TEXT, PRIMARY KEY(month, student_id))`,
 ];
-export const PAMUS_MIGRATIONS = ["ALTER TABLE classes ADD COLUMN pamus_track TEXT DEFAULT 'stella'"];
+export const PAMUS_MIGRATIONS = ["ALTER TABLE classes ADD COLUMN pamus_track TEXT DEFAULT 'stella'", "ALTER TABLE classes ADD COLUMN pamus_age TEXT DEFAULT ''"];
+
+/** 학년대: 가정 부탁 문장을 아이 나이에 맞게 */
+export const AGES = [['low', '초등 저학년 (1~4학년)'], ['high', '초등 고학년 (5~6학년)'], ['middle', '중등']];
+const AGE_IDS = new Set(AGES.map(([k]) => k));
+export function ageOf(age, track) {
+  if (AGE_IDS.has(age)) return age;
+  return track === 'pre_middle' ? 'middle' : track === 'reading' ? 'high' : 'low';
+}
+/** 초등 고학년·중등: "따라 말해 봐" 대신 생각을 끌어내는 엄마의 한마디 (원장님 문구) */
+const HOME_ASK = {
+  recall: { tail: '오늘 수업을 스스로 떠올려 보는 것만으로도 좋은 복습이 된답니다.', qs: ['오늘 영어 시간에 가장 기억에 남는 표현이 뭐야?', '오늘 배운 표현 중 엄마한테 써먹어 볼 만한 게 있을까?', '오늘 배운 문장 하나를 영어로 설명해 줄 수 있어?'] },
+  think: { tail: '영어로 생각을 꺼내 보는 연습이 말하기와 쓰기 실력을 함께 키우지요.', qs: ['오늘 있었던 일 중 하나를 영어로 표현해 볼래?', '네가 좋아하는 것을 영어로 세 문장 정도 설명해 줄래?', '만약 외국인 친구를 만난다면 오늘 배운 표현을 어떻게 활용할 수 있을까?'] },
+  life: { tail: '배운 영어를 생활에서 써 볼 때 가장 오래 기억에 남는답니다.', qs: ['엄마에게 오늘 배운 영어 표현으로 질문 하나 해 봐.', '이 상황에서는 영어로 어떻게 말하면 좋을까?', '오늘 배운 표현을 활용해서 엄마와 영어로 1분만 대화해 볼까?'] },
+  self: { tail: '헷갈리는 부분을 스스로 짚어 보는 것이 자기주도 학습의 시작이지요.', qs: ['오늘 배운 것 중 아직 헷갈리는 부분은 뭐야?', '어제 배운 표현과 오늘 배운 표현의 차이를 설명해 줄래?', '오늘 배운 영어 중 내일도 기억하고 싶은 문장은 뭐야?'] },
+};
+function askCats(domain, grade) {
+  if (grade === 'A' || grade === '좋음') return ['think', 'life'];
+  if (domain === 'Speaking') return ['life', 'recall'];
+  if (domain === 'Writing' || domain === 'Achievement Test' || domain === '수행평가') return ['think', 'self'];
+  return ['self', 'recall'];
+}
+function seedOf(s) { let n = 0; for (const ch of String(s)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return n; }
+function askSentences(areas, seed) {
+  const cats = [];
+  for (const a of areas) for (const c of askCats(a.domain, a.grade)) if (!cats.includes(c)) cats.push(c);
+  if (!cats.length) cats.push('recall', 'think');
+  return cats.slice(0, 2).map((c, i) => { const H = HOME_ASK[c]; const q = H.qs[(seed + i * 7) % H.qs.length]; return `${c === 'life' ? '식사하거나 함께 장을 볼 때처럼 생활 속 한 장면에서' : '집에서'} "${q}" 하고 한마디만 건네 주세요. ${H.tail}`; });
+}
+export const AGE_HOME_HINT = { high: '초등 고학년(5~6학년)입니다. home_tips는 "따라 말해 보게 하세요" 같은 어린아이용 부탁 대신, 엄마가 생각을 묻는 한마디(예: "오늘 배운 것 중 아직 헷갈리는 부분은 뭐야?")로 씁니다.', middle: '중학생입니다. home_tips는 어린아이용 부탁 대신, 스스로 정리하고 설명해 보게 하는 질문 한마디로 씁니다.', low: '' };
 
 export const TRACKS = [
   ['stella', '파머스 스텔라 (프리·실버스텔라)'],
@@ -112,8 +141,9 @@ export function areasFor(chips, track) {
 
 // ───────── 평가 화면 (하루치) ─────────
 export async function pamusDay(env, classId, date, studentIds) {
-  const cls = await first(env, 'SELECT id, pamus_track FROM classes WHERE id = ?', Number(classId));
+  const cls = await first(env, 'SELECT id, pamus_track, pamus_age FROM classes WHERE id = ?', Number(classId));
   const track = TRACK_IDS.has(cls && cls.pamus_track) ? cls.pamus_track : 'stella';
+  const age = ageOf(cls && cls.pamus_age, track);
   const ids = JSON.stringify(studentIds);
   const month = String(date).slice(0, 7);
   const [chips, grades, dayRow, prevDay, styles] = await Promise.all([
@@ -130,7 +160,7 @@ export async function pamusDay(env, classId, date, studentIds) {
   const parse = (row) => { try { return row ? JSON.parse(row.areas) : null; } catch { return null; } };
   const valid = (list) => (list || []).filter((k) => typeof k === 'string');
   return {
-    track, tracks: TRACKS, month,
+    track, tracks: TRACKS, age, ages: AGES, month,
     areas: areasFor(chips, track),
     chips: chips.filter((c) => applies(c.apply, track)).map((c) => ({ id: c.id, area: areaKey(c), grade: c.grade, label: c.label })),
     selected: parse(dayRow) ? valid(parse(dayRow)) : null, suggested: valid(parse(prevDay)),
@@ -159,9 +189,9 @@ export async function savePamusAreas(env, date, classId, areas) {
     ON CONFLICT(date, class_id) DO UPDATE SET areas = excluded.areas, updated_at = excluded.updated_at`,
   date, Number(classId), JSON.stringify((areas || []).map(String).slice(0, 60)), kstNow().stamp);
 }
-export async function savePamusTrack(env, classId, track) {
-  if (!TRACK_IDS.has(track)) throw new Error('트랙이 올바르지 않아요');
-  await run(env, 'UPDATE classes SET pamus_track = ? WHERE id = ?', track, Number(classId));
+export async function savePamusTrack(env, classId, track, age) {
+  if (track != null) { if (!TRACK_IDS.has(track)) throw new Error('트랙이 올바르지 않아요'); await run(env, 'UPDATE classes SET pamus_track = ? WHERE id = ?', track, Number(classId)); }
+  if (age != null) { if (!AGE_IDS.has(age)) throw new Error('학년이 올바르지 않아요'); await run(env, 'UPDATE classes SET pamus_age = ? WHERE id = ?', age, Number(classId)); }
 }
 export async function savePamusStyle(env, me, month, studentId, fields) {
   const clean = {};
@@ -204,7 +234,7 @@ function topGrade(list) {
 }
 
 /** 학생 한 명, 한 기간의 PAMUS 평가 → 리포트에 쓸 문장 (문장 은행 그대로) */
-export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows) {
+export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows, opts = {}) {
   if (!(rowsNow || []).length && !(styleRows || []).length) return null;
   const areas = new Map();
   for (const r of rowsNow || []) {
@@ -229,14 +259,14 @@ export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows) {
     }
     if (!grade && !a.memos.length) continue;
     const pg = prev.has(a.key) ? topGrade(prev.get(a.key)) : '';
-    skills.push({ key: a.key, label: areaLabel(a.key), grade, parent: PARENT_LABEL[grade] || '', times: a.grades.length,
+    skills.push({ key: a.key, domain: a.key.split('|')[0], label: areaLabel(a.key), grade, parent: PARENT_LABEL[grade] || '', times: a.grades.length,
       prev: pg, up: !!(pg && grade && RANK[grade] > RANK[pg]), chips, memos: a.memos });
   }
   let style = null;
   const last = (styleRows || []).filter((r) => r.fields && r.fields !== '{}').pop();
   if (last) { try { const f = JSON.parse(last.fields); const lines = []; for (const [k, label, opts] of STYLE_ITEMS) { const o = opts.find((x) => x[0] === f[k]); if (o) lines.push({ item: label, pick: o[0], text: o[1] }); } if (lines.length) style = { month: last.month, lines }; } catch { /* */ } }
   if (!skills.length && !attitude.length && !style) return null;
-  return { skills, attitude, style };
+  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`) };
 }
 
 /** 리포트 칸: 영역별 진단 / 학습 모습 / 학원 보완 / 가정 부탁 */
@@ -263,7 +293,8 @@ export function pamusSections(p) {
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.remedy)),
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => c.grade === 'A').map((c) => c.remedy)),
   ]).slice(0, 6);
-  const home = uniq([
+  const askAreas = [...ranked.map((s) => ({ domain: s.domain, grade: s.grade })), ...careAtt.map(() => ({ domain: ATTITUDE, grade: '관리 필요' }))];
+  const home = p.age === 'high' || p.age === 'middle' ? askSentences(askAreas, p.seed || 0) : uniq([
     ...ranked.filter((s) => s.grade !== 'A').flatMap((s) => s.chips.filter((c) => c.grade === s.grade).map((c) => c.home)),
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.home)),
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.map((c) => c.home)),
