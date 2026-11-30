@@ -881,7 +881,7 @@ export async function handleApi(request, env, ctx, url, version) {
     },
     'POST /api/pamus/track': async () => {
       if (!(await teacherOwnsClass(env, me, body.class_id))) throw new HttpError(403, '내 반이 아니에요');
-      try { await savePamusTrack(env, body.class_id, String(body.track)); } catch (e) { throw bad(e.message); }
+      try { await savePamusTrack(env, body.class_id, body.track != null ? String(body.track) : null, body.age != null ? String(body.age) : null); } catch (e) { throw bad(e.message); }
       return { ok: true };
     },
     'POST /api/pamus/style': async () => {

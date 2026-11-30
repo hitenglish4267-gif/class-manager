@@ -9,7 +9,7 @@ import { all, first, run, getSettings } from './db.js';
 import { addDays, dateShort, dowOf, kstNow, randomToken } from './util.js';
 import { oneLine } from './progress.js';
 import { buildDay } from './context.js';
-import { pamusRange, pamusFacts, pamusSections, pamusBrief, pamusDiagHtml, pamusText, loadChips, PAMUS_CSS } from './pamus.js';
+import { ageOf, AGE_HOME_HINT, pamusRange, pamusFacts, pamusSections, pamusBrief, pamusDiagHtml, pamusText, loadChips, PAMUS_CSS } from './pamus.js';
 import { DEFAULT_EVAL, DEFAULT_GROWTH } from './defaults.js';
 
 export { DEFAULT_EVAL, DEFAULT_GROWTH };
@@ -337,7 +337,8 @@ export function buildFacts(settings, s, cur, prev, period) {
     prev_notes: { mistakes: prevNotes.filter((n) => n.mistakes).map((n) => String(n.mistakes).trim()), extra_need: prevNotes.filter((n) => n.extra_need).map((n) => String(n.extra_need).trim()) },
     media,
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
-    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id)) : null,
+    age: ageOf(s.pamus_age, s.pamus_track),
+    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), seed: `${s.id}|${period.from}` }) : null,
   };
 }
 
@@ -358,7 +359,7 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   // 진도 기록에 교재 이름 붙이기
   const curNames = new Map((await all(env, 'SELECT id, name FROM curricula')).map((c) => [c.id, c.name]));
   for (const l of cur.logs.values()) l.book = curNames.get(l.curriculum_id) || '';
-  const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, t.name AS teacher_name FROM students s
+  const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name FROM students s
     LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0`);
   const existing = new Map((await all(env, 'SELECT * FROM reports WHERE kind = ? AND ref = ?', rkind, w.ref)).map((r) => [r.student_id, r]));
   const now = kstNow().stamp;
@@ -544,6 +545,7 @@ export function briefFor(f) {
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
+  if (AGE_HOME_HINT[f.age]) add(`학년대: ${AGE_HOME_HINT[f.age]}`);
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
   if (f.prev_notes?.extra_need?.length) add(`${prevWord(w)} 보강이 필요했던 내용: ${f.prev_notes.extra_need.join(' / ')} (보강 후 나아졌는지 비교)`);
   return L.join('\n');
