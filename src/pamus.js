@@ -26,6 +26,19 @@ const HOME_ASK = {
   life: { tail: '배운 영어를 생활에서 써 볼 때 가장 오래 기억에 남는답니다.', qs: ['엄마에게 오늘 배운 영어 표현으로 질문 하나 해 봐.', '이 상황에서는 영어로 어떻게 말하면 좋을까?', '오늘 배운 표현을 활용해서 엄마와 영어로 1분만 대화해 볼까?'] },
   self: { tail: '헷갈리는 부분을 스스로 짚어 보는 것이 자기주도 학습의 시작이지요.', qs: ['오늘 배운 것 중 아직 헷갈리는 부분은 뭐야?', '어제 배운 표현과 오늘 배운 표현의 차이를 설명해 줄래?', '오늘 배운 영어 중 내일도 기억하고 싶은 문장은 뭐야?'] },
 };
+/** 학년 상관없이 먼저: 공부 내용 점검보다 숙제 습관·버티는 힘·격려 (원장님 방침) */
+const HABIT = [
+  '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.',
+  '"오늘 숙제 끝났어?" 한마디로 끝까지 했는지만 확인해 주세요. 끝까지 해내는 경험이 쌓이면 스스로 하게 되지요.',
+  '힘든 날에도 숙제를 미루지 않고 끝까지 해 보도록 응원해 주세요. 참고 해낸 하루하루가 쌓여 실력이 된답니다.',
+  '영어는 하루 10분이라도 매일 하는 것이 가장 중요하답니다. 학원 오기 전 숙제와 단어를 챙겼는지 함께 봐 주세요.',
+];
+const CHEER = [
+  '"힘들어도 조금만 참자, 잘하고 있어!" 이 한마디가 아이에게 가장 큰 힘이 된답니다.',
+  '점수보다 끝까지 해낸 노력을 먼저 칭찬해 주세요. 인정받은 노력이 다음 도전의 힘이 되지요.',
+  '영어 공부하느라 애쓰는 모습을 꼭 알아봐 주세요. "열심히 하는 거 엄마가 다 알아" 한마디면 충분하답니다.',
+  '틀리는 것도 배우는 과정이라고 말해 주세요. 실수를 두려워하지 않을 때 영어가 더 빨리 늘지요.',
+];
 function askCats(domain, grade) {
   if (grade === 'A' || grade === '좋음') return ['think', 'life'];
   if (domain === 'Speaking') return ['life', 'recall'];
@@ -266,7 +279,7 @@ export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows, opts = {}) {
   const last = (styleRows || []).filter((r) => r.fields && r.fields !== '{}').pop();
   if (last) { try { const f = JSON.parse(last.fields); const lines = []; for (const [k, label, opts] of STYLE_ITEMS) { const o = opts.find((x) => x[0] === f[k]); if (o) lines.push({ item: label, pick: o[0], text: o[1] }); } if (lines.length) style = { month: last.month, lines }; } catch { /* */ } }
   if (!skills.length && !attitude.length && !style) return null;
-  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`) };
+  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`), hwRate: opts.hwRate ?? null };
 }
 
 /** 리포트 칸: 영역별 진단 / 학습 모습 / 학원 보완 / 가정 부탁 */
@@ -294,12 +307,19 @@ export function pamusSections(p) {
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => c.grade === 'A').map((c) => c.remedy)),
   ]).slice(0, 6);
   const askAreas = [...ranked.map((s) => ({ domain: s.domain, grade: s.grade })), ...careAtt.map(() => ({ domain: ATTITUDE, grade: '관리 필요' }))];
-  const home = p.age === 'high' || p.age === 'middle' ? askSentences(askAreas, p.seed || 0) : uniq([
+  const seed = p.seed || 0;
+  // 1) 생활습관·격려 한 문장: 숙제가 덜 됐거나 C·D·관리 필요가 있으면 숙제 습관, 아니면 격려
+  const hwCare = (p.hwRate != null && p.hwRate < 100) || p.attitude.some((a) => a.key.endsWith('과제 수행') && a.care > 0);
+  const weak = ranked.some((s) => s.grade === 'C' || s.grade === 'D') || careAtt.length > 0;
+  const first = hwCare || weak ? HABIT[seed % HABIT.length] : CHEER[seed % CHEER.length];
+  // 2) 학년에 맞는 한 문장: 저학년은 문장 은행, 고학년·중등은 생각을 묻는 한마디 (없으면 격려 한 줄 더)
+  const second = p.age === 'high' || p.age === 'middle' ? askSentences(askAreas, seed)[0] : uniq([
     ...ranked.filter((s) => s.grade !== 'A').flatMap((s) => s.chips.filter((c) => c.grade === s.grade).map((c) => c.home)),
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.home)),
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.map((c) => c.home)),
     ...goodAtt.flatMap((a) => a.chips.filter((c) => c.grade === '좋음').map((c) => c.home)),
-  ]).slice(0, 2);
+  ])[0];
+  const home = uniq([first, second || (hwCare || weak ? CHEER[(seed + 1) % CHEER.length] : HABIT[(seed + 1) % HABIT.length])]).slice(0, 2);
   return { diag, look, remedy, home };
 }
 

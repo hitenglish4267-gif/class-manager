@@ -338,7 +338,7 @@ export function buildFacts(settings, s, cur, prev, period) {
     media,
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
     age: ageOf(s.pamus_age, s.pamus_track),
-    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), seed: `${s.id}|${period.from}` }) : null,
+    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), seed: `${s.id}|${period.from}`, hwRate: pct(cnt.done, hwTotal) }) : null,
   };
 }
 
@@ -546,6 +546,7 @@ export function briefFor(f) {
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
   if (AGE_HOME_HINT[f.age]) add(`학년대: ${AGE_HOME_HINT[f.age]}`);
+  add('home_tips 방침: 학습 내용 점검보다 숙제를 꼭 끝까지 하게 하는 생활습관, 힘들어도 참고 해내도록 격려하는 한마디를 먼저 씁니다.');
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
   if (f.prev_notes?.extra_need?.length) add(`${prevWord(w)} 보강이 필요했던 내용: ${f.prev_notes.extra_need.join(' / ')} (보강 후 나아졌는지 비교)`);
   return L.join('\n');
