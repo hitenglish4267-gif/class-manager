@@ -19,40 +19,33 @@ export function ageOf(age, track) {
   if (AGE_IDS.has(age)) return age;
   return track === 'pre_middle' ? 'middle' : track === 'reading' ? 'high' : 'low';
 }
-/** 초등 고학년·중등: "따라 말해 봐" 대신 생각을 끌어내는 엄마의 한마디 (원장님 문구) */
-const HOME_ASK = {
-  recall: { tail: '오늘 수업을 스스로 떠올려 보는 것만으로도 좋은 복습이 된답니다.', qs: ['오늘 영어 시간에 가장 기억에 남는 표현이 뭐야?', '오늘 배운 표현 중 엄마한테 써먹어 볼 만한 게 있을까?', '오늘 배운 문장 하나를 영어로 설명해 줄 수 있어?'] },
-  think: { tail: '영어로 생각을 꺼내 보는 연습이 말하기와 쓰기 실력을 함께 키우지요.', qs: ['오늘 있었던 일 중 하나를 영어로 표현해 볼래?', '네가 좋아하는 것을 영어로 세 문장 정도 설명해 줄래?', '만약 외국인 친구를 만난다면 오늘 배운 표현을 어떻게 활용할 수 있을까?'] },
-  life: { tail: '배운 영어를 생활에서 써 볼 때 가장 오래 기억에 남는답니다.', qs: ['엄마에게 오늘 배운 영어 표현으로 질문 하나 해 봐.', '이 상황에서는 영어로 어떻게 말하면 좋을까?', '오늘 배운 표현을 활용해서 엄마와 영어로 1분만 대화해 볼까?'] },
-  self: { tail: '헷갈리는 부분을 스스로 짚어 보는 것이 자기주도 학습의 시작이지요.', qs: ['오늘 배운 것 중 아직 헷갈리는 부분은 뭐야?', '어제 배운 표현과 오늘 배운 표현의 차이를 설명해 줄래?', '오늘 배운 영어 중 내일도 기억하고 싶은 문장은 뭐야?'] },
-};
-/** 학년 상관없이 먼저: 공부 내용 점검보다 숙제 습관·버티는 힘·격려 (원장님 방침) */
-const HABIT = [
-  '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.',
-  '"오늘 숙제 끝났어?" 한마디로 끝까지 했는지만 확인해 주세요. 끝까지 해내는 경험이 쌓이면 스스로 하게 되지요.',
-  '힘든 날에도 숙제를 미루지 않고 끝까지 해 보도록 응원해 주세요. 참고 해낸 하루하루가 쌓여 실력이 된답니다.',
-  '영어는 하루 10분이라도 매일 하는 것이 가장 중요하답니다. 학원 오기 전 숙제와 단어를 챙겼는지 함께 봐 주세요.',
-];
-const CHEER = [
-  '"힘들어도 조금만 참자, 잘하고 있어!" 이 한마디가 아이에게 가장 큰 힘이 된답니다.',
-  '점수보다 끝까지 해낸 노력을 먼저 칭찬해 주세요. 인정받은 노력이 다음 도전의 힘이 되지요.',
-  '영어 공부하느라 애쓰는 모습을 꼭 알아봐 주세요. "열심히 하는 거 엄마가 다 알아" 한마디면 충분하답니다.',
-  '틀리는 것도 배우는 과정이라고 말해 주세요. 실수를 두려워하지 않을 때 영어가 더 빨리 늘지요.',
-];
-function askCats(domain, grade) {
-  if (grade === 'A' || grade === '좋음') return ['think', 'life'];
-  if (domain === 'Speaking') return ['life', 'recall'];
-  if (domain === 'Writing' || domain === 'Achievement Test' || domain === '수행평가') return ['think', 'self'];
-  return ['self', 'recall'];
-}
 function seedOf(s) { let n = 0; for (const ch of String(s)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return n; }
-function askSentences(areas, seed) {
+/** PAMUS 평가가 없어도 가정 부탁은 같은 방침으로 */
+export function homeOf(facts, ps) {
+  if (ps && ps.home && ps.home.length) return ps.home;
+  const hw = facts.homework || {};
+  const seed = seedOf(`${facts.student}|${facts.period && facts.period.from}`);
   const cats = [];
-  for (const a of areas) for (const c of askCats(a.domain, a.grade)) if (!cats.includes(c)) cats.push(c);
-  if (!cats.length) cats.push('recall', 'think');
-  return cats.slice(0, 2).map((c, i) => { const H = HOME_ASK[c]; const q = H.qs[(seed + i * 7) % H.qs.length]; return `${c === 'life' ? '식사하거나 함께 장을 볼 때처럼 생활 속 한 장면에서' : '집에서'} "${q}" 하고 한마디만 건네 주세요. ${H.tail}`; });
+  if (hw.rate != null && hw.rate < 100) cats.push('hw');
+  if ((facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험')) cats.push('voca');
+  for (const c of ['read', 'grit', 'hw']) if (!cats.includes(c)) cats.push(c);
+  return cats.slice(0, 2).map((c, i) => { const L = HOME_POLICY[c]; return L[(seed + i * 3) % L.length]; });
 }
-export const AGE_HOME_HINT = { high: '초등 고학년(5~6학년)입니다. home_tips는 "따라 말해 보게 하세요" 같은 어린아이용 부탁 대신, 엄마가 생각을 묻는 한마디(예: "오늘 배운 것 중 아직 헷갈리는 부분은 뭐야?")로 씁니다.', middle: '중학생입니다. home_tips는 어린아이용 부탁 대신, 스스로 정리하고 설명해 보게 하는 질문 한마디로 씁니다.', low: '' };
+/** 가정 부탁 (원장님 방침): 집에서는 배운 내용 떠올리기·학습 내용 점검을 시키지 않아요.
+ *  숙제 점검 · 단어 암기 수시 확인 · 우리말 독서와 질문하는 습관 · 끝까지 포기하지 않는 마음공부 */
+export const HOME_POLICY = {
+  hw: ['숙제를 다 했는지, 빠진 것은 없는지 매일 한 번만 점검해 주세요. 숙제를 해 오는 습관이 영어 실력의 바탕이랍니다.',
+    '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.'],
+  voca: ['단어를 외웠는지 수시로 확인해 주세요. 뜻 몇 개만 물어봐 주셔도 충분하답니다.',
+    '단어 시험 전날, 외운 단어를 몇 개만 물어봐 주세요. 확인받는 경험이 꾸준한 암기 습관을 만들지요.'],
+  read: ['영어는 학원에서 책임지고 가르칠게요. 집에서는 우리말 책을 꾸준히 읽게 해 주세요. 우리말 독해력과 생각하는 힘이 결국 영어 실력의 그릇이 된답니다.',
+    '우리말 책을 읽고 "왜 그렇게 됐을까?", "너라면 어떻게 했을까?" 하고 질문을 주고받아 주세요. 질문하는 습관이 사고력을 키우지요.',
+    '아이가 궁금한 것을 묻고 엄마도 되물어 주는 대화를 자주 나눠 주세요. 늘 질문하는 습관이 공부하는 힘이 된답니다.'],
+  grit: ['"어렵지만 꼭 해야 하는 거야, 끝까지 해 보자!" 한마디로 응원해 주세요. 포기하지 않고 해낸 경험이 가장 큰 공부랍니다.',
+    '힘들다고 할 때 그만두게 하기보다 "조금만 더 해 보자" 하고 다독여 주세요. 도전하고 끝까지 버티는 마음이 영어보다 먼저랍니다.',
+    '점수보다 끝까지 해낸 노력을 먼저 칭찬해 주세요. 인정받은 노력이 다음 도전의 힘이 되지요.',
+    '영어가 어렵다고 쉽게 포기하지 않도록 "엄마는 네가 해낼 거라 믿어" 한마디를 꼭 건네 주세요.'],
+};
 
 export const TRACKS = [
   ['stella', '파머스 스텔라 (프리·실버스텔라)'],
@@ -279,7 +272,7 @@ export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows, opts = {}) {
   const last = (styleRows || []).filter((r) => r.fields && r.fields !== '{}').pop();
   if (last) { try { const f = JSON.parse(last.fields); const lines = []; for (const [k, label, opts] of STYLE_ITEMS) { const o = opts.find((x) => x[0] === f[k]); if (o) lines.push({ item: label, pick: o[0], text: o[1] }); } if (lines.length) style = { month: last.month, lines }; } catch { /* */ } }
   if (!skills.length && !attitude.length && !style) return null;
-  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`), hwRate: opts.hwRate ?? null };
+  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`), hwRate: opts.hwRate ?? null, vocaRetest: !!opts.vocaRetest };
 }
 
 /** 리포트 칸: 영역별 진단 / 학습 모습 / 학원 보완 / 가정 부탁 */
@@ -306,20 +299,13 @@ export function pamusSections(p) {
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.remedy)),
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => c.grade === 'A').map((c) => c.remedy)),
   ]).slice(0, 6);
-  const askAreas = [...ranked.map((s) => ({ domain: s.domain, grade: s.grade })), ...careAtt.map(() => ({ domain: ATTITUDE, grade: '관리 필요' }))];
   const seed = p.seed || 0;
-  // 1) 생활습관·격려 한 문장: 숙제가 덜 됐거나 C·D·관리 필요가 있으면 숙제 습관, 아니면 격려
   const hwCare = (p.hwRate != null && p.hwRate < 100) || p.attitude.some((a) => a.key.endsWith('과제 수행') && a.care > 0);
+  const vocaWeak = !!p.vocaRetest || p.skills.some((s) => s.domain === 'Vocabulary' && (s.grade === 'C' || s.grade === 'D'));
   const weak = ranked.some((s) => s.grade === 'C' || s.grade === 'D') || careAtt.length > 0;
-  const first = hwCare || weak ? HABIT[seed % HABIT.length] : CHEER[seed % CHEER.length];
-  // 2) 학년에 맞는 한 문장: 저학년은 문장 은행, 고학년·중등은 생각을 묻는 한마디 (없으면 격려 한 줄 더)
-  const second = p.age === 'high' || p.age === 'middle' ? askSentences(askAreas, seed)[0] : uniq([
-    ...ranked.filter((s) => s.grade !== 'A').flatMap((s) => s.chips.filter((c) => c.grade === s.grade).map((c) => c.home)),
-    ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.home)),
-    ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.map((c) => c.home)),
-    ...goodAtt.flatMap((a) => a.chips.filter((c) => c.grade === '좋음').map((c) => c.home)),
-  ])[0];
-  const home = uniq([first, second || (hwCare || weak ? CHEER[(seed + 1) % CHEER.length] : HABIT[(seed + 1) % HABIT.length])]).slice(0, 2);
+  const cats = [];
+  for (const [on, c] of [[hwCare, 'hw'], [vocaWeak, 'voca'], [weak, 'grit'], [true, 'read'], [true, 'grit'], [true, 'hw']]) if (on && !cats.includes(c)) cats.push(c);
+  const home = cats.slice(0, 2).map((c, i) => { const L = HOME_POLICY[c]; return L[(seed + i * 3) % L.length]; });
   return { diag, look, remedy, home };
 }
 
@@ -330,7 +316,7 @@ export function pamusBrief(p) {
   for (const d of s.diag) L.push(`- ${d.label}: ${d.parent || '평가'}${d.up ? ' (지난 기간보다 올라감)' : ''}${d.text ? ` — ${d.text}` : ''}${d.memo ? ` / 선생님 메모(가장 구체적인 근거): ${d.memo}` : ''}`);
   if (s.look.length) L.push(`학습 모습: ${s.look.join(' ')}`);
   if (s.remedy.length) L.push(`학원 보완 지도: ${s.remedy.join(' ')}`);
-  if (s.home.length) L.push(`가정 부탁: ${s.home.join(' ')}`);
+
   return L.join('\n');
 }
 
