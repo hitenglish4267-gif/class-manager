@@ -502,7 +502,7 @@ export function briefFor(f) {
   const w = f.period || 1;
   const L = [];
   const add = (t) => { if (t) L.push(t); };
-  add(`학생: ${f.student}${f.class_name ? ` (${f.class_name})` : ''}${f.teacher ? `, 담당 ${f.teacher} 선생님` : ''} / 부르는 이름: ${callName(f.student)}`);
+  add(`학생: ${f.student}${f.class_name ? ` (${f.class_name})` : ''} / 부르는 이름: ${callName(f.student)} (선생님 이름은 쓰지 않고 "선생님"이라고만 씁니다)`);
   add(`리포트 종류: ${labelsOf(w).name}${f.period?.unit === 'consult' ? ' (상담 때 학부모님과 함께 보며 이야기 나눌 리포트 — consult_points를 꼭 씁니다)' : ''}`);
   add(`리포트 기간: ${f.period.label} (${unitWord(w)})${f.books?.length ? `, 교재: ${f.books.join(', ')}` : ''}`);
   const a = f.attendance || {};
@@ -811,6 +811,9 @@ export function refineContent(c, f) {
     const fix = (t) => String(t).split(full).join(given);
     for (const k of Object.keys(out)) out[k] = Array.isArray(out[k]) ? out[k].map(fix) : typeof out[k] === 'string' ? fix(out[k]) : out[k];
   }
+  // 선생님 이름은 빼고 "선생님"으로
+  const tname = String(f.teacher || '').trim();
+  if (tname.length >= 2) for (const k of Object.keys(out)) { const fx = (t) => String(t).split(`${tname} 선생님`).join('선생님').split(tname).join('선생님'); out[k] = Array.isArray(out[k]) ? out[k].map(fx) : typeof out[k] === 'string' ? fx(out[k]) : out[k]; }
   // 칸은 그대로 두고, 같은·비슷한 문장이 다시 나오면 지워요 (다음 진도 이야기는 "다음 학습 예정" 칸을 먼저 살려요)
   const seen = [];
   const keep = (sent) => {
@@ -973,7 +976,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const sec = (title, inner, cls = '') => (inner && inner.replace(/<[^>]+>/g, '').trim() ? `<section class="sec ${cls}"><h2><span class="no">${++n}</span>${esc(title)}</h2>${inner}</section>` : '');
   const att = facts.attendance || {};
   const head = `<div class="kv"><div><b>학생</b>${esc(facts.student)}${facts.class_name ? ` <small>(${esc(facts.class_name)})</small>` : ''}</div><div><b>학습 기간</b>${esc(facts.period.label)}</div>
-    <div><b>출결</b>출석 ${att.present || 0} · 지각 ${att.late || 0} · 결석 ${att.absent || 0}</div>${facts.teacher ? `<div><b>담당</b>${esc(facts.teacher)} 선생님</div>` : ''}</div>`;
+    <div><b>출결</b>출석 ${att.present || 0} · 지각 ${att.late || 0} · 결석 ${att.absent || 0}</div></div>`; // 담당 선생님 이름은 학부모 리포트에 쓰지 않아요 (원장님 요청)
   const prog = (facts.progress || []).length ? `<table><thead><tr><th>날짜</th><th>교재</th><th>완료한 진도</th></tr></thead><tbody>${facts.progress.map((x) => `<tr><td>${esc(dateShort(x.date))}</td><td>${esc(x.book)}</td><td>${esc(x.done)}${x.changed ? `<div class="sub">계획: ${esc(x.planned)}</div>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
   const tk = facts.test_kinds || [];
   const tests = (facts.tests || []).length ? `<table><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>결과</th></tr></thead><tbody>${facts.tests.map((t) => `<tr><td>${esc(dateShort(t.date))}</td><td>${esc(t.kind)}</td><td>${esc(t.score)}</td><td>${esc(t.result)}</td></tr>`).join('')}</tbody></table>
