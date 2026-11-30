@@ -284,7 +284,7 @@ export async function generate(env, kind, ref, opts = {}) {
     // 성장 리포트 (2주 / 1주 / 월간 / 분기): 리포트(AI 문장)가 준비된 학생만 보낼 수 있고, 처음엔 모두 "승인 전"(체크 해제)
     const gs = kind === 'growth1' ? oneWeek(settings) : settings;
     ref = periodOfKind(settings, REPORT_KIND[kind], ref).ref;
-    await ensureReports(env, gs, ref, REPORT_KIND[kind]);
+    if (!opts.noEnsure) await ensureReports(env, gs, ref, REPORT_KIND[kind]);
     const url = baseUrl(settings, env);
     const reps = await all(env, `SELECT r.*, s.name, s.phone, s.class_id, s.code, s.msg_style FROM reports r JOIN students s ON s.id = r.student_id
       WHERE r.kind = ? AND r.ref = ? AND s.deleted = 0`, REPORT_KIND[kind], ref);

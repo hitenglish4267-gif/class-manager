@@ -220,10 +220,14 @@ export async function renderMessages(main) {
   // ── 주간 성장 리포트 ──
   async function runAi(btn) {
     if (btn) btn.disabled = true;
-    let left = 1, guard = 0;
-    while (left > 0 && guard++ < 60) {
-      try { const r = await api('/api/report/process', { ref, kind }); left = r.left; if (btn) btn.textContent = left ? `AI가 쓰는 중… (${left}명 남음)` : '다 썼어요'; }
-      catch (e) { toast(e.message, true); break; }
+    let left = 1, guard = 0, fails = 0;
+    while (left > 0 && guard++ < 120) {
+      try { const r = await api('/api/report/process', { ref, kind, first: guard === 1 }); left = r.left; fails = 0; if (btn) btn.textContent = left ? `AI가 쓰는 중… (${left}명 남음)` : '다 썼어요'; }
+      catch (e) {
+        // 잠깐 연결이 끊기면(503 등) 조금 쉬었다가 이어서 써요
+        if (++fails <= 4) { if (btn) btn.textContent = `잠시 후 이어서 써요… (${fails}/4)`; await new Promise((r) => setTimeout(r, 4000 * fails)); continue; }
+        toast(`${e.message} — 잠시 뒤 "AI로 지금 쓰기"를 다시 눌러 주세요. 쓴 리포트는 그대로 남아 있어요.`, true); break;
+      }
       // 다 쓰기 전에도 학생 목록을 바로 보여 주고, 몇 명씩 끝날 때마다 새로 고침
       if (guard === 1 || guard % 3 === 0) { toast(left ? `AI가 리포트를 쓰는 중이에요 (${left}명 남음). 화면을 닫아도 계속 써요.` : '리포트를 다 썼어요'); await load(); btn = document.querySelector('[data-ai-btn]') || btn; }
     }
