@@ -811,6 +811,9 @@ export function refineContent(c, f) {
     const fix = (t) => String(t).split(full).join(given);
     for (const k of Object.keys(out)) out[k] = Array.isArray(out[k]) ? out[k].map(fix) : typeof out[k] === 'string' ? fix(out[k]) : out[k];
   }
+  // 등급 글자가 섞여 나오면 지우기 (예: "B등급", "(C)", "A 단계")
+  const noGrade = (t) => String(t).replace(/\s*\(?\b[A-D]\s*(등급|단계|레벨)\)?/g, '').replace(/\s*\(([A-D])\)/g, '');
+  for (const k of Object.keys(out)) out[k] = Array.isArray(out[k]) ? out[k].map(noGrade) : typeof out[k] === 'string' ? noGrade(out[k]) : out[k];
   // 선생님 이름은 빼고 "선생님"으로
   const tname = String(f.teacher || '').trim();
   if (tname.length >= 2) for (const k of Object.keys(out)) { const fx = (t) => String(t).split(`${tname} 선생님`).join('선생님').split(tname).join('선생님'); out[k] = Array.isArray(out[k]) ? out[k].map(fx) : typeof out[k] === 'string' ? fx(out[k]) : out[k]; }

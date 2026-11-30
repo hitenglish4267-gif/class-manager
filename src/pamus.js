@@ -312,8 +312,8 @@ export function pamusSections(p) {
 export function pamusBrief(p) {
   const s = pamusSections(p);
   if (!s) return '';
-  const L = ['PAMUS 영역 평가 (선생님이 고른 문장 은행 문장 — strengths·practice·academy_plan·home_tips는 이 문장과 메모에 있는 사실만 근거로, 새 사실을 지어내지 않습니다. 등급 글자(A~D)는 쓰지 않습니다):'];
-  for (const d of s.diag) L.push(`- ${d.label}: ${d.parent || '평가'}${d.up ? ' (지난 기간보다 올라감)' : ''}${d.text ? ` — ${d.text}` : ''}${d.memo ? ` / 선생님 메모(가장 구체적인 근거): ${d.memo}` : ''}`);
+  const L = ['PAMUS 영역 평가 (선생님이 고른 문장 은행 문장 — strengths·practice·academy_plan은 이 문장과 메모에 있는 사실만 근거로, 새 사실을 지어내지 않습니다. 등급 글자(A~D)·단계 이름(스스로 해요·연습 중 등)·"등급"이라는 말은 절대 쓰지 않습니다):'];
+  for (const d of s.diag) L.push(`- ${d.label}: 관찰 단계 ${d.parent || '-'} (학부모께는 단계·등급을 쓰지 않음)${d.up ? ' (지난 기간보다 올라감)' : ''}${d.text ? ` — ${d.text}` : ''}${d.memo ? ` / 선생님 메모(가장 구체적인 근거): ${d.memo}` : ''}`);
   if (s.look.length) L.push(`학습 모습: ${s.look.join(' ')}`);
   if (s.remedy.length) L.push(`학원 보완 지도: ${s.remedy.join(' ')}`);
 
@@ -324,8 +324,10 @@ const esc = (x) => String(x ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', 
 const GCOL = { A: '#d8f0c8', B: '#d8e8ff', C: '#fff1b8', D: '#ffe3cc' };
 export function pamusDiagHtml(s) {
   if (!s || !s.diag.length) return '';
-  return `<div class="pdiag">${s.diag.map((d) => `<div class="pd"><div class="pdh"><b>${esc(d.label)}</b>${d.grade ? `<span class="pg" style="background:${GCOL[d.grade] || '#eee'}">${esc(d.parent)}</span>` : ''}${d.up ? '<span class="pup">▲ 지난 기간보다 올랐어요</span>' : ''}</div>${d.text ? `<div class="pdt">${esc(d.text)}</div>` : ''}${d.memo ? `<div class="pdm">수업 관찰: ${esc(d.memo)}</div>` : ''}</div>`).join('')}
-  <div class="plegend">스스로 해요 · 거의 해요 · 연습 중 · 다시 배우는 중 — 수업 중 선생님이 관찰한 단계예요.</div></div>`;
+  // 학부모 리포트에는 등급(A~D)·단계 이름을 보여 주지 않아요 (절대평가가 아니라서) — 관찰 문장만
+  const list = [...s.diag].sort((a, b) => (b.up ? 1 : 0) - (a.up ? 1 : 0));
+  return `<div class="pdiag">${list.map((d) => `<div class="pd"><div class="pdh"><b>${esc(d.label)}</b>${d.up ? '<span class="pup">▲ 지난 기간보다 한 걸음 성장했어요</span>' : ''}</div>${d.text ? `<div class="pdt">${esc(d.text)}</div>` : ''}${d.memo ? `<div class="pdm">수업 관찰: ${esc(d.memo)}</div>` : ''}</div>`).join('')}
+  <div class="plegend">점수나 등급이 아니라, 수업 중 선생님이 관찰한 지금의 모습이에요.</div></div>`;
 }
 export const PAMUS_CSS = `.pdiag{display:grid;gap:8px}.pd{border:1px solid #efecf6;border-radius:12px;padding:10px 12px;background:#fff}.pdh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}.pdh b{font-size:14px}
 .pg{font-size:12px;padding:2px 9px;border-radius:999px;font-weight:600}.pup{font-size:12px;color:#2f8f5b;font-weight:600}.pdt{font-size:14px}.plegend{font-size:12px;color:#8a8ea0;margin-top:4px}
@@ -333,6 +335,6 @@ export const PAMUS_CSS = `.pdiag{display:grid;gap:8px}.pd{border:1px solid #efec
 
 export function pamusText(s) {
   if (!s) return [];
-  return s.diag.map((d) => `${d.label}${d.parent ? ` (${d.parent})` : ''}${d.text ? `: ${d.text}` : ''}${d.memo ? ` (수업 관찰: ${d.memo})` : ''}`);
+  return s.diag.map((d) => `${d.label}${d.up ? ' (한 걸음 성장)' : ''}${d.text ? `: ${d.text}` : ''}${d.memo ? ` (수업 관찰: ${d.memo})` : ''}`);
 }
 export { dateShort };
