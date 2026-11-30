@@ -274,6 +274,12 @@ export function buildFacts(settings, s, cur, prev, period) {
   progress.sort((a, b) => a.date.localeCompare(b.date));
   const lastNote = [...notes.values()].filter((n) => n.next_plan).pop();
   // 진도표마다 가장 최근 기록의 다음 차시
+  // 알림톡용: 이번 기간 수업한 차시 제목 (교재별)
+  const titles = [];
+  for (const d of days) {
+    if (!(d.att === 'present' || d.att === 'late')) continue;
+    for (const l of logsOf(cur, d.date, s, d.class_id)) if (l.title && !titles.some((t) => t.book === l.book && t.title === l.title)) titles.push({ book: l.book || '', title: String(l.title).trim() });
+  }
   const latest = new Map();
   for (const d of days) for (const l of logsOf(cur, d.date, s, d.class_id)) if (!l.target.endsWith('tx')) latest.set(l.target, l);
   // 개별 진도로 바꾼 학생은 반 진도의 다음 차시는 빼기
@@ -325,7 +331,7 @@ export function buildFacts(settings, s, cur, prev, period) {
     period: { from: period.from, to: period.to, weeks: period.weeks || 1, unit: period.unit || (period.weeks === 2 ? 'w2' : 'w1'), label: `${period.from.slice(0, 4) !== period.to.slice(0, 4) ? period.from.slice(2, 4) + '.' : ''}${dateShort(period.from)} ~ ${dateShort(period.to)}` },
     attendance: { present: cnt.present, late: cnt.late, absent: cnt.absent },
     books: [...new Set(progress.map((p) => p.book).filter(Boolean))],
-    progress, next_plan: nextPlan,
+    progress, titles, next_plan: nextPlan,
     progress_rate: progress.length ? pct(progress.filter((p) => !p.changed).length, progress.length) : null,
     tests: testsNow, test_kinds: testKinds, test_series: testSeries,
     test_avg: scored.length ? Math.round(scored.reduce((a, t) => a + t.pct, 0) / scored.length) : null,
@@ -358,7 +364,9 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   for (const t of hist) { if (!cur.history.has(t.student_id)) cur.history.set(t.student_id, []); cur.history.get(t.student_id).push(t); }
   // 진도 기록에 교재 이름 붙이기
   const curNames = new Map((await all(env, 'SELECT id, name FROM curricula')).map((c) => [c.id, c.name]));
-  for (const l of cur.logs.values()) l.book = curNames.get(l.curriculum_id) || '';
+  const lessonIds = [...new Set([...cur.logs.values()].map((l) => l.lesson_id).filter(Boolean))];
+  const lessonTitle = new Map(lessonIds.length ? (await all(env, 'SELECT id, title FROM lessons WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lessonIds))).map((x) => [x.id, x.title]) : []);
+  for (const l of cur.logs.values()) { l.book = curNames.get(l.curriculum_id) || ''; l.title = lessonTitle.get(l.lesson_id) || ''; }
   const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name FROM students s
     LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0`);
   const existing = new Map((await all(env, 'SELECT * FROM reports WHERE kind = ? AND ref = ?', rkind, w.ref)).map((r) => [r.student_id, r]));
@@ -849,6 +857,20 @@ export function contentOf(r) {
 // ───────── 알림톡 값 ─────────
 /** 알림톡 "학습 진도" 한 줄: 수업 내용 전체가 아니라 교재·차시 이름만 짧게 (알림톡 1,000자 제한) */
 export function shortProgress(facts, max = 90) {
+  // 진도표 차시 제목이 있으면 제목만: "Pre Stella A4: Day 5, Day 6, Day 7"
+  if ((facts.titles || []).length) {
+    const by = new Map();
+    for (const t of facts.titles) { if (!by.has(t.book)) by.set(t.book, []); by.get(t.book).push(t.title); }
+    let out = '';
+    for (const [book, list] of by) {
+      let part = book ? `${book}: ` : '';
+      let body = '';
+      for (const x of list) { const next = body ? `${body}, ${x}` : x; if ((out + part + next).length > max) { body += body ? ' 외' : ''; break; } body = next; }
+      out += (out ? ' / ' : '') + part + body;
+      if (out.length > max) break;
+    }
+    if (out.trim()) return out.slice(0, max + 10);
+  }
   const picks = [];
   for (const p of facts.progress || []) {
     const raw = String(p.done || '').split(' · ')[0].replace(/\[[^\]]*\]/g, ' ');

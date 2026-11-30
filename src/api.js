@@ -424,9 +424,11 @@ async function reportProcess(env, body) {
   const kind = ['growth1', 'growth_m', 'growth_q'].includes(body.kind) ? body.kind : 'growth';
   const settings = await getSettings(env);
   const ref = periodOfKind(settings, REPORT_KIND[kind], String(body.ref || kstNow().date)).ref;
-  await generate(env, kind, ref);
-  const done = await processQueue(env, { limit: 2 });
-  for (const d of done) await generate(env, d.kind, d.ref);
+  // 기록 모으기(학생 전체)는 처음 한 번만 — 매번 하면 서버 한도를 넘어 503이 나요
+  const has = await first(env, 'SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ?', REPORT_KIND[kind], ref);
+  if (body.first !== false || !has || !has.n) await generate(env, kind, ref, { settings });
+  const done = await processQueue(env, { limit: 2, settings });
+  for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true });
   const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
   return { ok: true, left: left ? left.n : 0 };
 }
