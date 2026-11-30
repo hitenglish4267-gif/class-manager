@@ -1048,7 +1048,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const ps = pamusSections(facts.pamus, c);
   const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
   const remedyHtml = ps && ps.remedy.length ? `<h3>학원에서 하는 보완</h3>${ul(ps.remedy)}` : '';
-  const badge = r.source === 'rule' ? '<div class="note">이번 리포트는 AI 없이 수업 기록만으로 정리했어요.</div>' : '';
+  const badge = ''; // 학부모 리포트에는 AI 사용 여부를 표시하지 않아요 (앱 화면에만 표시)
   const body = [
     sec('학생 이름 및 학습 기간', head),
     sec(`${labelsOf(W).cur} 학습 진도`, prog + p(c.concepts)),
