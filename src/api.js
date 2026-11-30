@@ -327,7 +327,7 @@ async function listMessages(env, me, url) {
   let ref = url.searchParams.get('ref') || kstNow().date;
   if (REPORT_KIND[kind]) ref = periodOfKind(await getSettings(env), REPORT_KIND[kind], ref).ref;
   const exists = await first(env, 'SELECT id FROM messages WHERE kind = ? AND ref = ? LIMIT 1', kind, ref);
-  if (exists) await generate(env, kind, ref); // 열 때마다 가장 최근 수업 기록으로 다시 맞추기
+  if (exists && !REPORT_KIND[kind]) await generate(env, kind, ref); // 열 때마다 가장 최근 수업 기록으로 다시 맞추기 (성장 리포트는 "미리보기 다시 만들기"로)
   const vis = await visibleStudentIds(env, me);
   const rows = await all(env, `SELECT m.*, s.name AS student_name, s.phone, s.msg_style, c.name AS class_name, c.course_id, c.id AS class_id
     FROM messages m LEFT JOIN students s ON s.id = m.student_id LEFT JOIN classes c ON c.id = s.class_id
@@ -424,11 +424,9 @@ async function reportProcess(env, body) {
   const kind = ['growth1', 'growth_m', 'growth_q'].includes(body.kind) ? body.kind : 'growth';
   const settings = await getSettings(env);
   const ref = periodOfKind(settings, REPORT_KIND[kind], String(body.ref || kstNow().date)).ref;
-  // 기록 모으기(학생 전체)는 처음 한 번만 — 매번 하면 서버 한도를 넘어 503이 나요
-  const has = await first(env, 'SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ?', REPORT_KIND[kind], ref);
-  if (body.first !== false || !has || !has.n) await generate(env, kind, ref, { settings });
-  const done = await processQueue(env, { limit: 2, settings });
-  for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true });
+  // 학생 기록 모으기는 "리포트 만들기·미리보기 다시 만들기"에서 20명씩 나눠서 해요. 여기서는 AI 쓰기만 (서버 한도 503 방지)
+  const done = await processQueue(env, { limit: 1, settings });
+  for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true, onlyStudents: new Set(d.ids) });
   const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
   return { ok: true, left: left ? left.n : 0 };
 }
@@ -977,7 +975,19 @@ export async function handleApi(request, env, ctx, url, version) {
     'POST /api/student-curriculum': () => setStudentCurriculum(env, me, body),
     'GET /api/homework': () => homework(env, me, url),
     'GET /api/messages': () => listMessages(env, me, url),
-    'POST /api/messages/generate': async () => { await generate(env, body.kind, body.ref); return { ok: true }; },
+    'POST /api/messages/generate': async () => {
+      // 성장 리포트는 20명씩 나눠서 (part 0, 1, 2 …) → 마지막에 미리보기
+      if (REPORT_KIND[body.kind] && body.part != null) {
+        const settings = await getSettings(env);
+        const gs = body.kind === 'growth1' ? oneWeek(settings) : settings;
+        const ref = periodOfKind(settings, REPORT_KIND[body.kind], String(body.ref || kstNow().date)).ref;
+        const w = await ensureReports(env, gs, ref, REPORT_KIND[body.kind], { part: Number(body.part) });
+        const next = Number(body.part) + 1 < w.parts ? Number(body.part) + 1 : null;
+        if (next == null) await generate(env, body.kind, ref, { settings, noEnsure: true });
+        return { ok: true, next, parts: w.parts };
+      }
+      await generate(env, body.kind, body.ref); return { ok: true };
+    },
     'POST /api/messages/check': () => checkMessages(env, me, body),
     'POST /api/messages/edit': () => editMessage(env, me, body),
     'POST /api/messages/restore': () => restoreMessage(env, me, body),

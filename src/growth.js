@@ -368,12 +368,15 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   const lessonTitle = new Map(lessonIds.length ? (await all(env, 'SELECT id, title FROM lessons WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lessonIds))).map((x) => [x.id, x.title]) : []);
   for (const l of cur.logs.values()) { l.book = curNames.get(l.curriculum_id) || ''; l.title = lessonTitle.get(l.lesson_id) || ''; }
   const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name FROM students s
-    LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0`);
+    LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0 ORDER BY s.id`);
   const existing = new Map((await all(env, 'SELECT * FROM reports WHERE kind = ? AND ref = ?', rkind, w.ref)).map((r) => [r.student_id, r]));
   const now = kstNow().stamp;
   const stmts = [];
-  for (const s of students) {
+  const PART = 20; // 한 번에 20명씩 (서버 한도 안에서)
+  const parts = Math.max(1, Math.ceil(students.length / PART));
+  for (const [idx, s] of students.entries()) {
     if (opts.studentId && s.id !== Number(opts.studentId)) continue;
+    if (opts.part != null && Math.floor(idx / PART) !== Number(opts.part)) continue;
     const facts = buildFacts(settings, s, cur, prev, w);
     const ex = existing.get(s.id);
     if (!hasData(facts)) continue;
@@ -386,6 +389,7 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
     }
   }
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  w.parts = parts;
   return w;
 }
 
@@ -774,7 +778,9 @@ export async function processQueue(env, opts = {}) {
   const where = opts.id ? 'id = ?' : "status = 'queued'";
   const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY id LIMIT ?`, ...(opts.id ? [opts.id] : []), opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
   const refs = new Set();
+  const ids = [];
   for (const r of rows) {
+    ids.push(r.student_id);
     const facts = JSON.parse(r.facts || '{}');
     const stamp = kstNow().stamp;
     try {
@@ -795,7 +801,7 @@ export async function processQueue(env, opts = {}) {
     if (MSG_KIND[r.kind]) refs.add(`${MSG_KIND[r.kind]}|${r.ref}`);
   }
   // [{ kind: 'growth' | 'growth1', ref }]
-  return [...refs].map((x) => { const [kind, ref] = x.split('|'); return { kind, ref }; });
+  return [...refs].map((x) => { const [kind, ref] = x.split('|'); return { kind, ref, ids }; });
 }
 
 // ───────── 반복 문구 걸러내기 · 근거 없는 칸 비우기 ─────────

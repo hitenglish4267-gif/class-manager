@@ -286,8 +286,9 @@ export async function generate(env, kind, ref, opts = {}) {
     ref = periodOfKind(settings, REPORT_KIND[kind], ref).ref;
     if (!opts.noEnsure) await ensureReports(env, gs, ref, REPORT_KIND[kind]);
     const url = baseUrl(settings, env);
+    const only = opts.onlyStudents ? JSON.stringify([...opts.onlyStudents]) : null;
     const reps = await all(env, `SELECT r.*, s.name, s.phone, s.class_id, s.code, s.msg_style FROM reports r JOIN students s ON s.id = r.student_id
-      WHERE r.kind = ? AND r.ref = ? AND s.deleted = 0`, REPORT_KIND[kind], ref);
+      WHERE r.kind = ? AND r.ref = ? AND s.deleted = 0${only ? ' AND r.student_id IN (SELECT value FROM json_each(?))' : ''}`, REPORT_KIND[kind], ref, ...(only ? [only] : []));
     for (const r of reps) {
       let facts = {}; try { facts = JSON.parse(r.facts || '{}'); } catch { /* */ }
       const locked = r.status === 'ready' ? '' : 'AI 작성 중';
@@ -300,7 +301,9 @@ export async function generate(env, kind, ref, opts = {}) {
     for (const it of list) items.push({ ...it, locked: '', checked: auto ? 1 : 0 });
   }
 
-  const existing = await all(env, 'SELECT * FROM messages WHERE kind = ? AND ref = ?', kind, ref);
+  const existing = opts.onlyStudents
+    ? await all(env, 'SELECT * FROM messages WHERE kind = ? AND ref = ? AND student_id IN (SELECT value FROM json_each(?))', kind, ref, JSON.stringify([...opts.onlyStudents]))
+    : await all(env, 'SELECT * FROM messages WHERE kind = ? AND ref = ?', kind, ref);
   const exMap = new Map(existing.map((m) => [m.student_id, m]));
   const now = kstNow().stamp;
   const stmts = [];
@@ -327,7 +330,7 @@ export async function generate(env, kind, ref, opts = {}) {
     }
   }
   // 더 이상 대상이 아닌 (안 보낸) 메시지는 정리 — 예: 미제출 → 완료로 고친 경우
-  for (const ex of existing) {
+  for (const ex of opts.onlyStudents ? [] : existing) {
     if (!seen.has(ex.student_id) && ex.status !== 'sent' && ex.status !== 'sending' && !ex.edited) {
       stmts.push(env.DB.prepare('DELETE FROM messages WHERE id = ?').bind(ex.id));
     }

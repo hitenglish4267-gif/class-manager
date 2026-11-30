@@ -108,7 +108,7 @@ export async function renderMessages(main) {
     if (!data.generated && !data.list.length) {
       const when = kind === 'growth_m' || kind === 'growth_q' ? '월간·분기 리포트는 자동으로 만들지 않아요. 아래 버튼을 누르면 이 기간 기록으로 만들어요.' : kind === 'growth1' ? '1주 성장 리포트는 자동으로 만들지 않아요. 아래 버튼을 누르면 이번 주 기록으로 만들어요.' : kind === 'growth' ? `${Number((S.meta.growth || {}).weeks) !== 1 ? '2주마다' : '매주'} ${'일월화수목금토'[(S.meta.growth || {}).day ?? 6]}요일 ${(S.meta.growth || {}).gen || '07:00'}에 자동으로 만들어져요.` : kind === 'daily' || kind === 'missing' || kind === 'hw5' ? `매일 ${sch.preview}에 자동으로 만들어져요.` : kind === 'weekly' ? `매주 ${'일월화수목금토'[sch.weekly_day]}요일 ${sch.preview}에 자동으로 만들어져요.` : `매달 말일 ${sch.preview}에 자동으로 만들어져요.`;
       list.replaceChildren(h('div', { class: 'card empty' }, h('b', null, '아직 미리보기가 없어요'), h('div', null, when),
-        h('button', { class: 'btn primary mt', onclick: async (e) => { e.target.disabled = true; await outbox.flushAll(); await api('/api/messages/generate', { kind, ref }); if (GK.includes(kind)) return runAi(e.target); load(); } }, GK.includes(kind) ? '지금 리포트 만들기' : '지금 미리보기 만들기')));
+        h('button', { class: 'btn primary mt', onclick: async (e) => { e.target.disabled = true; await outbox.flushAll(); if (GK.includes(kind)) { if (await rebuild(e.target)) return runAi(e.target); return; } await api('/api/messages/generate', { kind, ref }); load(); } }, GK.includes(kind) ? '지금 리포트 만들기' : '지금 미리보기 만들기')));
       return;
     }
     if (!v.length) { list.replaceChildren(h('div', { class: 'card empty' }, h('b', null, kind === 'missing' ? '미제출 학생이 없어요' : kind === 'hw5' ? '오늘 숙제 5회 누적 학생이 없어요' : '보낼 메시지가 없어요'))); return; }
@@ -134,7 +134,9 @@ export async function renderMessages(main) {
       G ? h('button', { class: 'btn small', onclick: () => openPlans(kind, ref, load) }, '📋 반별 다음 계획') : null,
       G && queued ? h('button', { class: 'btn small primary', 'data-ai-btn': '1', onclick: (e) => runAi(e.target) }, `AI로 지금 쓰기 (${queued}명 남음)`) : null,
       data && (data.generated || data.list.length) ? h('button', { class: 'btn small ghost', onclick: async (e) => {
-        e.target.disabled = true; await outbox.flushAll(); await api('/api/messages/generate', { kind, ref }); toast('최신 수업 기록으로 다시 만들었어요'); load();
+        e.target.disabled = true; await outbox.flushAll();
+        if (GK.includes(kind)) { if (await rebuild(e.target)) toast('최신 수업 기록으로 다시 만들었어요'); load(); return; }
+        await api('/api/messages/generate', { kind, ref }); toast('최신 수업 기록으로 다시 만들었어요'); load();
       } }, '미리보기 다시 만들기') : null,
       canSend()
         ? h('button', { class: 'btn primary', style: { marginLeft: 'auto' }, disabled: !n || sending, onclick: sendChecked }, sending ? '보내는 중…' : GK.includes(kind) ? `승인된 ${n}건 지금 보내기` : `체크된 ${n}건 지금 보내기`)
@@ -218,11 +220,26 @@ export async function renderMessages(main) {
   }
 
   // ── 주간 성장 리포트 ──
+  // 학생 기록을 20명씩 나눠 모으기 (한 번에 하면 서버 한도를 넘어요)
+  async function rebuild(btn) {
+    let part = 0, fails = 0;
+    while (part != null) {
+      try {
+        const r = await api('/api/messages/generate', { kind, ref, part });
+        if (btn) btn.textContent = r.next != null ? `수업 기록 모으는 중… (${r.next}/${r.parts})` : '수업 기록 다 모았어요';
+        part = r.next; fails = 0;
+      } catch (e) {
+        if (++fails <= 3) { await new Promise((res) => setTimeout(res, 3000 * fails)); continue; }
+        toast(`${e.message} — 잠시 뒤 다시 눌러 주세요`, true); if (btn) btn.disabled = false; return false;
+      }
+    }
+    return true;
+  }
   async function runAi(btn) {
     if (btn) btn.disabled = true;
     let left = 1, guard = 0, fails = 0;
-    while (left > 0 && guard++ < 120) {
-      try { const r = await api('/api/report/process', { ref, kind, first: guard === 1 }); left = r.left; fails = 0; if (btn) btn.textContent = left ? `AI가 쓰는 중… (${left}명 남음)` : '다 썼어요'; }
+    while (left > 0 && guard++ < 250) {
+      try { const r = await api('/api/report/process', { ref, kind }); left = r.left; fails = 0; if (btn) btn.textContent = left ? `AI가 쓰는 중… (${left}명 남음)` : '다 썼어요'; }
       catch (e) {
         // 잠깐 연결이 끊기면(503 등) 조금 쉬었다가 이어서 써요
         if (++fails <= 4) { if (btn) btn.textContent = `잠시 후 이어서 써요… (${fails}/4)`; await new Promise((r) => setTimeout(r, 4000 * fails)); continue; }
