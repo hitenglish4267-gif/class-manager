@@ -847,12 +847,32 @@ export function contentOf(r) {
 }
 
 // ───────── 알림톡 값 ─────────
+/** 알림톡 "학습 진도" 한 줄: 수업 내용 전체가 아니라 교재·차시 이름만 짧게 (알림톡 1,000자 제한) */
+export function shortProgress(facts, max = 90) {
+  const picks = [];
+  for (const p of facts.progress || []) {
+    const raw = String(p.done || '').split(' · ')[0].replace(/\[[^\]]*\]/g, ' ');
+    const segs = raw.split(/\s*\/\s*|\n+/).map((x) => x.replace(/^\s*\d+[.)]\s*/, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const book = p.book && segs[0] && segs[0].toLowerCase() === String(p.book).toLowerCase() ? segs.shift() : '';
+    void book;
+    const keys = segs.filter((x) => /\b(day|unit|lesson|chapter|ch\.?)\s*\d/i.test(x) || /\d+\s*(차시|과|단원)/.test(x));
+    const list = keys.length ? keys : [segs.find((x) => !/^(pre|silver|free)\s*stella/i.test(x)) || segs[0]].filter(Boolean);
+    for (const k of list) picks.push(k.replace(/\s*\(I-?Pa?tt?er[^)]*$/i, '').replace(/\s*:\s*$/, '').slice(0, 40));
+  }
+  const uniq = [...new Set(picks)];
+  const books = (facts.books || []).filter(Boolean);
+  let out = books.length ? `${books.join(', ')} ` : '';
+  let body = '';
+  for (const x of uniq) { const next = body ? `${body}, ${x}` : x; if ((out + next).length > max) { body += body ? ' 외' : ''; break; } body = next; }
+  out = (out + body).trim();
+  return out || '이번 기간 수업 진도';
+}
 export function growthVars(settings, baseUrl, r, facts) {
   const tk = facts.test_kinds || [];
   return {
     학원: settings.academy || '', 학원연락처: settings.academy_phone || '', 학생명: facts.student, 반: facts.class_name,
     기간: facts.period?.label || '', 날짜: facts.period?.label || '', 학습기간: facts.period?.label || '',
-    학습내용: [...new Set((facts.progress || []).map((p) => String(p.done || '').split(' · ')[0]).filter(Boolean))].slice(0, 4).join(', '),
+    학습내용: shortProgress(facts),
     시험요약: tk.map((k) => `${k.kind} ${k.avg != null ? `평균 ${k.avg}%` : ''}${k.change != null ? `(${k.change >= 0 ? '+' : ''}${k.change})` : ''}`.trim()).join(', '),
     숙제현황: facts.homework && facts.homework.rate != null ? `${facts.homework.rate}%` : '',
     리포트코드: r.token, 리포트링크: baseUrl ? `${baseUrl}/r/${r.token}` : '',
