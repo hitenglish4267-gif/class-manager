@@ -344,7 +344,7 @@ export function buildFacts(settings, s, cur, prev, period) {
     media,
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
     age: ageOf(s.pamus_age, s.pamus_track),
-    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), seed: `${s.id}|${period.from}`, hwRate: pct(cnt.done, hwTotal), vocaRetest: (cur.tests.get(s.id) || []).some((t) => isVoca(t.kind) && t.result === 'retest') }) : null,
+    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), name: s.name, from: period.from, hwRate: pct(cnt.done, hwTotal), vocaRetest: (cur.tests.get(s.id) || []).some((t) => isVoca(t.kind) && t.result === 'retest') }) : null,
   };
 }
 
@@ -394,8 +394,8 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
 }
 
 // ───────── AI로 문장 쓰기 ─────────
-const SECTION_KEYS = ['overview', 'skills', 'concepts', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'next_week', 'home_tips', 'consult_points', 'teacher_comment', 'director_note'];
-const LIST_KEYS = new Set(['skills', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'home_tips', 'consult_points']);
+const SECTION_KEYS = ['overview', 'skills', 'concepts', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'next_week', 'home_tips', 'consult_points', 'teacher_comment', 'director_note', 'pamus_diag', 'pamus_remedy'];
+const LIST_KEYS = new Set(['skills', 'strengths', 'growth', 'practice', 'weak_concepts', 'academy_done', 'academy_plan', 'goals', 'home_tips', 'consult_points', 'pamus_diag', 'pamus_remedy']);
 export const SKILL_AREAS = ['어휘', '읽기', '쓰기', '문법', '말하기·듣기', '학습 습관'];
 export const SKILL_LEVELS = ['도입', '발전', '안정', '심화'];
 
@@ -478,7 +478,7 @@ const SYSTEM = `당신은 15년 넘게 초등·중등 아이들을 가르쳐 온
 "practice":["구문 분석(문장을 주어·동사 덩어리로 나눠 보는 연습)은 11/19에 아직 헷갈려했어요. 문장이 길어지면 동사를 먼저 찾는 게 조금 어려운가 봐요. 수업 시작할 때마다 5분씩 짧은 문장 3개로 같이 연습하고, 다음 리포트에서 어떻게 달라졌는지 꼭 알려 드릴게요."]}
 
 출력은 설명 없이 아래 형식의 JSON 하나만 씁니다:
-{"overview":"","skills":[],"concepts":"","strengths":[],"growth":[],"practice":[],"weak_concepts":[],"academy_done":[],"academy_plan":[],"goals":[],"next_week":"","home_tips":[],"consult_points":[],"teacher_comment":""}`;
+{"overview":"","skills":[],"concepts":"","strengths":[],"growth":[],"practice":[],"weak_concepts":[],"academy_done":[],"academy_plan":[],"goals":[],"next_week":"","home_tips":[],"consult_points":[],"teacher_comment":"","pamus_diag":[],"pamus_remedy":[]}`;
 
 const POLISH = `당신은 영어학원 원장입니다. 아래 "초안"은 학부모님께 보낼 성장 리포트 문장이고, "기록 요약"은 근거 자료입니다.
 [말투 — 매우 중요: AI가 쓴 티가 나지 않게]
@@ -557,6 +557,7 @@ export function briefFor(f) {
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
+  if (f.prev_lines?.length) add(`지난 리포트 표현 (같은 문장·같은 시작을 피하고 새롭게 표현): ${f.prev_lines.join(' / ')}`);
   add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부만 씁니다.');
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
   if (f.prev_notes?.extra_need?.length) add(`${prevWord(w)} 보강이 필요했던 내용: ${f.prev_notes.extra_need.join(' / ')} (보강 후 나아졌는지 비교)`);
@@ -592,7 +593,7 @@ export function cleanContent(o) {
   const str = (v, max) => String(v == null ? '' : v).replace(/\s+\n/g, '\n').replace(/!+/g, '.').trim().slice(0, max);
   for (const k of SECTION_KEYS) {
     if (k === 'skills') out[k] = (Array.isArray(o[k]) ? o[k] : o[k] ? [o[k]] : []).map(normSkill).filter(Boolean).slice(0, 6);
-    else if (LIST_KEYS.has(k)) out[k] = (Array.isArray(o[k]) ? o[k] : o[k] ? [o[k]] : []).map((x) => str(typeof x === 'object' ? Object.values(x).join(' ') : x, 500)).filter(Boolean).slice(0, 5);
+    else if (LIST_KEYS.has(k)) out[k] = (Array.isArray(o[k]) ? o[k] : o[k] ? [o[k]] : []).map((x) => str(typeof x === 'object' ? (k === 'pamus_diag' && (x.area || x.영역) ? `${x.area || x.영역}|${x.text || x.진단 || ''}` : Object.values(x).join(' ')) : x, 500)).filter(Boolean).slice(0, k.startsWith('pamus') ? 12 : 5);
     else out[k] = str(o[k], 1000);
   }
   return out;
@@ -732,7 +733,7 @@ export async function polishAll(env, settings, facts, content, base) {
   const same = (a, b) => JSON.stringify(a || '') === JSON.stringify(b || '');
   const empty = (v) => (Array.isArray(v) ? !v.length : !String(v || '').trim());
   // 원장님이 손댄 칸만 다듬어요 (AI가 쓴 그대로인 칸은 건드리지 않아 빨라요)
-  const keys = SECTION_KEYS.filter((k) => k !== 'director_note' && !empty(src[k]) && (!orig || !same(src[k], orig[k])));
+  const keys = SECTION_KEYS.filter((k) => k !== 'director_note' && !k.startsWith('pamus') && !empty(src[k]) && (!orig || !same(src[k], orig[k])));
   const out = { ...src };
   const res = await Promise.all(keys.map((k) => polishField(env, settings, facts, k, Array.isArray(src[k]) ? src[k].join('\n') : src[k]).then((v) => [k, v]).catch(() => [k, src[k]])));
   for (const [k, v] of res) out[k] = v;
@@ -786,6 +787,10 @@ export async function processQueue(env, opts = {}) {
     try {
       const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
       if (plan) facts.plan = plan;
+      // 지난 리포트 표현 (이번엔 다르게 쓰도록)
+      const prevRow = await first(env, 'SELECT ai, edited, facts FROM reports WHERE student_id = ? AND kind = ? AND ref < ? AND status = \'ready\' ORDER BY ref DESC LIMIT 1', r.student_id, r.kind, r.ref).catch(() => null);
+      const pc = prevRow ? contentOf(prevRow) : null;
+      if (pc) facts.prev_lines = [...(pc.pamus_diag || []).map((x) => String(x).split('|').slice(1).join(' ')), ...(pc.strengths || []), ...(pc.practice || [])].filter(Boolean).slice(0, 8);
       const { content, model } = await aiWrite(env, settings, facts);
       await run(env, "UPDATE reports SET ai = ?, source = 'ai', model = ?, status = 'ready', error = '', tries = tries + 1, updated_at = ? WHERE id = ?", JSON.stringify(content), model, stamp, r.id);
     } catch (e) {
@@ -916,7 +921,7 @@ export function reportText(settings, facts, c, plan) {
   sec(`${labelsOf(W).cur} 학습 진도`, [...(facts.progress || []).map((p) => `${dateShort(p.date)} ${p.done}`), c.concepts]);
   sec(`${labelsOf(W).cur} 시험 결과`, (facts.tests || []).map((t) => `${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`));
   sec('학습 성취도', c.overview);
-  const ps = pamusSections(facts.pamus);
+  const ps = pamusSections(facts.pamus, c);
   if (ps && ps.diag.length) sec('영역별 진단', pamusText(ps));
   else sec('영역별 학습 진단', (c.skills || []).map((x) => { const p = String(x).split('|'); return p.length >= 3 ? `${p[0]} (${p[1]} 단계): ${p.slice(2).join(' ')}` : x; }));
   if (ps) { sec('학습 모습', ps.look.join(' ')); sec('학원에서 하는 보완', ps.remedy); }
@@ -1040,7 +1045,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
   const wsrc = opts.workSrc || ((w) => `/r/${esc(r.token)}/w/${esc(w.token)}`);
   const works = (opts.works || []).length ? `<div class="works">${opts.works.map((w) => `<figure class="work"><a href="${wsrc(w)}" target="_blank" rel="noopener"><img src="${wsrc(w)}" loading="lazy" alt="${esc(typeLabel(w.type))}"></a><figcaption><div class="wt">${esc(dateShort(w.date))} · ${esc(typeLabel(w.type))}</div>${w.comment ? `<p>${esc(w.comment)}</p>` : ''}</figcaption></figure>`).join('')}</div>` : '';
-  const ps = pamusSections(facts.pamus);
+  const ps = pamusSections(facts.pamus, c);
   const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
   const remedyHtml = ps && ps.remedy.length ? `<h3>학원에서 하는 보완</h3>${ul(ps.remedy)}` : '';
   const badge = r.source === 'rule' ? '<div class="note">이번 리포트는 AI 없이 수업 기록만으로 정리했어요.</div>' : '';

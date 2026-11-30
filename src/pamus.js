@@ -19,12 +19,14 @@ export function ageOf(age, track) {
   if (AGE_IDS.has(age)) return age;
   return track === 'pre_middle' ? 'middle' : track === 'reading' ? 'high' : 'low';
 }
-function seedOf(s) { let n = 0; for (const ch of String(s)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return n; }
+function seedOf(s) { let n = 0; for (const ch of String(s)) n = (n * 31 + ch.charCodeAt(0)) >>> 0; return n % 100000; }
+/** 기간마다 1씩 커지는 번호 → 같은 학생이라도 지난번과 다른 문장이 나와요 */
+function periodIdx(from) { const t = Date.parse(`${from || '2026-01-01'}T00:00:00Z`); return Number.isFinite(t) ? Math.floor(t / (7 * 86400e3)) : 0; }
 /** PAMUS 평가가 없어도 가정 부탁은 같은 방침으로 */
 export function homeOf(facts, ps) {
   if (ps && ps.home && ps.home.length) return ps.home;
   const hw = facts.homework || {};
-  const seed = seedOf(`${facts.student}|${facts.period && facts.period.from}`);
+  const seed = seedOf(facts.student) + periodIdx(facts.period && facts.period.from);
   const cats = [];
   if (hw.rate != null && hw.rate < 100) cats.push('hw');
   if ((facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험')) cats.push('voca');
@@ -35,17 +37,33 @@ export function homeOf(facts, ps) {
  *  숙제 점검 · 단어 암기 수시 확인 · 우리말 독서와 질문하는 습관 · 끝까지 포기하지 않는 마음공부 */
 export const HOME_POLICY = {
   hw: ['숙제를 다 했는지, 빠진 것은 없는지 매일 한 번만 점검해 주세요. 숙제를 해 오는 습관이 영어 실력의 바탕이랍니다.',
-    '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.'],
+    '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.',
+    '학원 가방을 싸기 전에 숙제를 다 챙겼는지 한 번만 함께 봐 주세요. 작은 확인이 성실한 습관을 만들지요.',
+    '숙제를 미루지 않고 그날 끝내는 날이 많아지도록 시간을 정해 두시면 좋아요. 습관이 자리 잡으면 아이도 훨씬 편해진답니다.',
+    '숙제를 끝까지 해 온 날에는 "오늘도 다 했네" 하고 꼭 알아봐 주세요. 인정받은 성실함이 다음 숙제의 힘이 되지요.',
+    '숙제가 많아 보이는 날에는 나눠서 하도록 함께 계획을 세워 주세요. 끝까지 해내는 경험이 쌓이면 스스로 하게 된답니다.'],
   voca: ['단어를 외웠는지 수시로 확인해 주세요. 뜻 몇 개만 물어봐 주셔도 충분하답니다.',
-    '단어 시험 전날, 외운 단어를 몇 개만 물어봐 주세요. 확인받는 경험이 꾸준한 암기 습관을 만들지요.'],
+    '단어 시험 전날, 외운 단어를 몇 개만 물어봐 주세요. 확인받는 경험이 꾸준한 암기 습관을 만들지요.',
+    '자기 전 5분, 오늘 외운 단어 중 몇 개만 뜻을 물어봐 주세요. 짧게 자주 확인하는 것이 오래 남는답니다.',
+    '단어장을 매일 한 번 펼쳤는지만 봐 주셔도 큰 도움이 돼요. 단어는 매일 조금씩이 가장 확실하지요.',
+    '외운 단어를 아이가 엄마에게 문제로 내 보게 해 주세요. 확인하는 재미가 생기면 암기가 훨씬 쉬워진답니다.',
+    '단어 시험이 아쉬웠던 날에도 "다시 외우면 돼" 하고 다독여 주세요. 꾸준히 외우는 습관이 결국 점수가 되지요.'],
   read: ['영어는 학원에서 책임지고 가르칠게요. 집에서는 우리말 책을 꾸준히 읽게 해 주세요. 우리말 독해력과 생각하는 힘이 결국 영어 실력의 그릇이 된답니다.',
     '우리말 책을 읽고 "왜 그렇게 됐을까?", "너라면 어떻게 했을까?" 하고 질문을 주고받아 주세요. 질문하는 습관이 사고력을 키우지요.',
-    '아이가 궁금한 것을 묻고 엄마도 되물어 주는 대화를 자주 나눠 주세요. 늘 질문하는 습관이 공부하는 힘이 된답니다.'],
+    '아이가 궁금한 것을 묻고 엄마도 되물어 주는 대화를 자주 나눠 주세요. 늘 질문하는 습관이 공부하는 힘이 된답니다.',
+    '하루 20분, 아이가 좋아하는 우리말 책을 읽는 시간을 만들어 주세요. 책을 많이 읽은 아이가 영어 글도 깊이 이해한답니다.',
+    '읽은 책 이야기를 저녁 식사 때 한마디씩 나눠 보세요. 생각을 말로 정리하는 힘이 모든 공부의 바탕이 되지요.',
+    '뉴스나 생활 속 궁금한 일을 함께 이야기하며 "왜 그럴까?" 하고 물어봐 주세요. 스스로 생각하는 아이가 오래 공부한답니다.',
+    '책을 다 읽으면 가장 기억에 남는 장면이 무엇인지 물어봐 주세요. 우리말로 생각을 정리하는 연습이 독해력을 키우지요.'],
   grit: ['영어 공부가 조금 버거워 보이는 날에는 "오늘도 애썼네" 하고 마음을 먼저 알아봐 주세요. 그 한마디에 다시 해 볼 힘이 생긴답니다.',
     '어려운 부분을 만나 지칠 때도 있지만, 학원에서 한 걸음씩 함께 가고 있어요. 집에서는 "천천히 해도 괜찮아" 하고 따뜻하게 응원해 주세요.',
     '점수보다 끝까지 해낸 노력을 먼저 칭찬해 주세요. 인정받은 노력이 다음 도전의 힘이 되지요.',
-    '"엄마는 네가 잘해 낼 거라 믿어" 한마디를 가끔 건네 주세요. 믿어 주는 마음이 아이를 오래 버티게 한답니다.'],
+    '"엄마는 네가 잘해 낼 거라 믿어" 한마디를 가끔 건네 주세요. 믿어 주는 마음이 아이를 오래 버티게 한답니다.',
+    '어려운 걸 해낸 날에는 결과보다 과정을 이야기해 주세요. "어려웠을 텐데 끝까지 했구나" 한마디가 자신감이 되지요.',
+    '영어는 누구에게나 오르막이 있는 공부예요. 잘 안 되는 시기에도 꾸준히 하는 것 자체를 응원해 주시면 꼭 넘어선답니다.',
+    '실수한 날에도 "틀려도 괜찮아, 다시 하면 돼" 하고 말해 주세요. 실수를 두려워하지 않을 때 더 크게 자란답니다.'],
 };
+
 
 export const TRACKS = [
   ['stella', '파머스 스텔라 (프리·실버스텔라)'],
@@ -272,18 +290,23 @@ export function pamusFacts(rowsNow, rowsPrev, chipMap, styleRows, opts = {}) {
   const last = (styleRows || []).filter((r) => r.fields && r.fields !== '{}').pop();
   if (last) { try { const f = JSON.parse(last.fields); const lines = []; for (const [k, label, opts] of STYLE_ITEMS) { const o = opts.find((x) => x[0] === f[k]); if (o) lines.push({ item: label, pick: o[0], text: o[1] }); } if (lines.length) style = { month: last.month, lines }; } catch { /* */ } }
   if (!skills.length && !attitude.length && !style) return null;
-  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(`${opts.seed || ''}`), hwRate: opts.hwRate ?? null, vocaRetest: !!opts.vocaRetest };
+  return { skills, attitude, style, age: opts.age || 'low', seed: seedOf(opts.name || opts.seed || '') + periodIdx(opts.from), hwRate: opts.hwRate ?? null, vocaRetest: !!opts.vocaRetest };
 }
 
 /** 리포트 칸: 영역별 진단 / 학습 모습 / 학원 보완 / 가정 부탁 */
-export function pamusSections(p) {
+const okLine = (t) => { const x = String(t || '').trim(); return x.length >= 12 && x.length <= 400 && !/[A-D]\s*(등급|단계)|등급|스스로 해요|거의 해요|연습 중|다시 배우는 중/.test(x); };
+export function pamusSections(p, c) {
   if (!p) return null;
+  const rw = new Map();
+  for (const line of (c && c.pamus_diag) || []) { const i = String(line).indexOf('|'); if (i > 0) { const k = String(line).slice(0, i).trim(), v = String(line).slice(i + 1).trim(); if (okLine(v)) rw.set(k.replace(/\s+/g, ''), v); } }
   const uniq = (arr) => [...new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))];
   const diag = p.skills.map((s) => ({
     label: s.label, grade: s.grade, parent: s.parent, up: s.up, prev: s.prev,
-    text: uniq([...s.chips.filter((c) => c.grade === s.grade).map((c) => c.diagnosis), ...s.chips.filter((c) => c.grade !== s.grade).map((c) => c.diagnosis)]).join(' '),
+    bank: uniq([...s.chips.filter((c) => c.grade === s.grade).map((c) => c.diagnosis), ...s.chips.filter((c) => c.grade !== s.grade).map((c) => c.diagnosis)]).join(' '),
+    text: '',
     memo: uniq(s.memos.map((m) => m.text.replace(/[.\s]+$/, ''))).join(' / '),
   }));
+  for (const d of diag) d.text = (d.bank && rw.get(d.label.replace(/\s+/g, ''))) || d.bank;
   const careAtt = p.attitude.filter((a) => a.care >= 2);
   const goodAtt = p.attitude.filter((a) => a.good > 0 && a.care < 2);
   const look = uniq([
@@ -299,6 +322,8 @@ export function pamusSections(p) {
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.remedy)),
     ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => c.grade === 'A').map((c) => c.remedy)),
   ]).slice(0, 6);
+  const rr = ((c && c.pamus_remedy) || []).filter(okLine);
+  if (remedy.length && rr.length >= remedy.length) remedy.splice(0, remedy.length, ...rr.slice(0, remedy.length));
   const seed = p.seed || 0;
   const hwCare = (p.hwRate != null && p.hwRate < 100) || p.attitude.some((a) => a.key.endsWith('과제 수행') && a.care > 0);
   const vocaWeak = !!p.vocaRetest || p.skills.some((s) => s.domain === 'Vocabulary' && (s.grade === 'C' || s.grade === 'D'));
@@ -316,7 +341,8 @@ export function pamusBrief(p) {
   for (const d of s.diag) L.push(`- ${d.label}: 관찰 단계 ${d.parent || '-'} (학부모께는 단계·등급을 쓰지 않음)${d.up ? ' (지난 기간보다 올라감)' : ''}${d.text ? ` — ${d.text}` : ''}${d.memo ? ` / 선생님 메모(가장 구체적인 근거): ${d.memo}` : ''}`);
   if (s.look.length) L.push(`학습 모습: ${s.look.join(' ')}`);
   if (s.remedy.length) L.push(`학원 보완 지도: ${s.remedy.join(' ')}`);
-
+  L.push(`pamus_diag 쓰기: 위 영역마다 한 줄씩 "영역 이름|진단" 형식으로 씁니다 (영역 이름은 위와 똑같이: ${s.diag.map((d) => d.label).join(', ')}). 진단은 위 문장의 뜻을 그대로 두고 표현만 자연스럽게 바꿔 1~2문장으로 씁니다. 새 사실·점수·장면을 더하지 않고, 등급·단계라는 말을 쓰지 않습니다. "지난 리포트 표현"이 있으면 같은 말투·같은 문장 시작을 피합니다.`);
+  if (s.remedy.length) L.push('pamus_remedy 쓰기: "학원 보완 지도" 문장들을 같은 뜻으로 표현만 바꿔 항목마다 한 문장씩 씁니다 (개수는 같게).');
   return L.join('\n');
 }
 
