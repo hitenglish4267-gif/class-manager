@@ -31,10 +31,33 @@ export function homeOf(facts, ps) {
   if (hw.rate != null && hw.rate < 100) cats.push('hw');
   if ((facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험')) cats.push('voca');
   for (const c of ['read', 'grit', 'hw']) if (!cats.includes(c)) cats.push(c);
-  return cats.slice(0, 2).map((c, i) => { const L = HOME_POLICY[c]; return L[(seed + i * 3) % L.length]; });
+  return cats.slice(0, 2).map((c, i) => { const L = policyFor(facts.age)[c]; return L[(seed + i * 3) % L.length]; });
 }
 /** 가정 부탁 (원장님 방침): 집에서는 배운 내용 떠올리기·학습 내용 점검을 시키지 않아요.
  *  숙제 점검 · 단어 암기 수시 확인 · 우리말 독서와 질문하는 습관 · 끝까지 포기하지 않는 마음공부 */
+/** 초등 고학년(5~6)·중등반: 어린아이용 부탁 없이, 스스로 관리하는 힘·생각하는 힘·버티는 힘 */
+export const HOME_POLICY_UPPER = {
+  hw: ['숙제는 스스로 시간을 정해 끝내도록 맡겨 주시고, 다 했는지만 가볍게 확인해 주세요. 스스로 관리하는 힘이 앞으로의 공부를 지탱한답니다.',
+    '학원 숙제를 언제 할지 아이가 직접 계획해 보게 해 주세요. 계획을 지켜 낸 경험이 자기주도 습관을 만들지요.',
+    '숙제를 미루는 날이 생기면 꾸중보다 "언제 할 계획이야?" 하고 물어봐 주세요. 스스로 정하게 하는 것이 오래 가는 방법이랍니다.',
+    '바쁜 날에도 숙제는 그날 끝내는 원칙을 함께 지켜 주세요. 작은 약속을 지키는 습관이 실력보다 먼저랍니다.',
+    '숙제를 끝까지 해 온 날에는 그 성실함을 꼭 알아봐 주세요. 인정받은 꾸준함이 다음 공부의 힘이 되지요.'],
+  voca: ['단어는 외웠는지 가끔 몇 개만 확인해 주세요. 짧은 확인이 꾸준한 암기 습관을 지켜 준답니다.',
+    '단어 시험 전날에는 스스로 점검했는지만 물어봐 주세요. 확인받는다는 긴장감이 암기를 끝까지 하게 하지요.',
+    '단어 암기는 하루 이틀이 아니라 매일의 습관이에요. 외울 시간을 하루 중 따로 정해 두도록 도와주세요.',
+    '단어 시험이 아쉬운 날에도 다시 외우는 계획을 스스로 세우게 해 주세요. 그 과정이 공부하는 힘이 된답니다.'],
+  read: ['영어는 학원에서 책임지고 가르칠게요. 집에서는 우리말 책과 신문을 꾸준히 읽게 해 주세요. 탄탄한 우리말 독해력이 결국 영어 독해의 그릇이 된답니다.',
+    '읽은 책이나 기사에 대해 "너는 어떻게 생각해?" 하고 의견을 물어봐 주세요. 자기 생각을 말해 보는 연습이 사고력을 키우지요.',
+    '뉴스나 사회 이야기를 함께 나누며 "왜 그럴까?"를 물어봐 주세요. 질문하고 따져 보는 습관이 깊이 있는 공부의 힘이 된답니다.',
+    '하루 20~30분, 휴대폰을 내려놓고 책 읽는 시간을 지켜 주세요. 긴 글을 끝까지 읽는 힘이 모든 과목의 바탕이 되지요.',
+    '궁금한 것이 생기면 스스로 찾아보고 엄마께 설명해 보게 해 주세요. 묻고 찾는 습관이 공부의 깊이를 만든답니다.'],
+  grit: ['공부가 버거워 보이는 날에는 "요즘 많이 애쓰고 있구나" 하고 마음을 먼저 알아봐 주세요. 인정받는 경험이 다시 해 볼 힘이 된답니다.',
+    '점수보다 끝까지 해낸 과정을 먼저 이야기해 주세요. 노력을 알아주는 한마디가 다음 도전의 힘이 되지요.',
+    '어려운 단계를 지나는 중이에요. 학원에서 한 걸음씩 함께 가고 있으니, 집에서는 믿고 기다려 주시면 꼭 넘어선답니다.',
+    '실수했을 때는 "다음엔 어떻게 해 볼까?" 하고 함께 방법을 찾아 주세요. 실수를 배움으로 바꾸는 힘이 아이를 크게 자라게 하지요.',
+    '공부량이 늘면서 부담을 느낄 수 있는 시기예요. 결과보다 꾸준함을 응원해 주시면 끝까지 해내는 힘이 생긴답니다.'],
+};
+const policyFor = (age) => (age === 'high' || age === 'middle' ? HOME_POLICY_UPPER : HOME_POLICY);
 export const HOME_POLICY = {
   hw: ['숙제를 다 했는지, 빠진 것은 없는지 매일 한 번만 점검해 주세요. 숙제를 해 오는 습관이 영어 실력의 바탕이랍니다.',
     '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.',
@@ -330,7 +353,7 @@ export function pamusSections(p, c) {
   const weak = ranked.some((s) => s.grade === 'C' || s.grade === 'D') || careAtt.length > 0;
   const cats = [];
   for (const [on, c] of [[hwCare, 'hw'], [vocaWeak, 'voca'], [weak, 'grit'], [true, 'read'], [true, 'grit'], [true, 'hw']]) if (on && !cats.includes(c)) cats.push(c);
-  const home = cats.slice(0, 2).map((c, i) => { const L = HOME_POLICY[c]; return L[(seed + i * 3) % L.length]; });
+  const home = cats.slice(0, 2).map((c, i) => { const L = policyFor(p.age)[c]; return L[(seed + i * 3) % L.length]; });
   return { diag, look, remedy, home };
 }
 
