@@ -3,10 +3,11 @@ import { decodeImageData, drawBarcode, encode128, encode39, encodeITF } from './
 
 // ───────── 테스트 학생 (실제 학생 아님) ─────────
 const STUDENTS = [
-  { no: '100099', name: '김테스트', cls: 'Somnium (테스트반)', start: '15:00', fmt: 'Code 128' },
-  { no: '100100', name: '박연습', cls: 'Verta (테스트반)', start: '16:30', fmt: 'Code 39' },
-  { no: '100101', name: '이샘플', cls: 'Phonics (테스트반)', start: '14:00', fmt: 'ITF' },
-  { no: '100102', name: '정예시', cls: 'Interstella (테스트반)', start: '17:00', fmt: 'Code 128' },
+  { no: '100066', name: '김테스트', cls: 'Somnium (테스트반)', start: '15:00', fmt: 'Code 128' },
+  { no: '100067', name: '박연습', cls: 'Verta (테스트반)', start: '16:30', fmt: 'Code 128' },
+  { no: '100068', name: '이샘플', cls: 'Phonics (테스트반)', start: '14:00', fmt: 'Code 39' },
+  { no: '100069', name: '정예시', cls: 'Interstella (테스트반)', start: '17:00', fmt: 'ITF' },
+  { no: '100070', name: '최시험', cls: 'Silver Stella (테스트반)', start: '18:00', fmt: 'Code 128' },
 ];
 const ACTIONS = { arrive: '등원·출석', homework: '숙제 확인', leave: '하원' };
 const HW = { done: '다 해 왔어요', part: '일부만 해 왔어요', none: '안 해 왔어요' };
