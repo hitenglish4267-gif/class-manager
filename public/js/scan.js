@@ -1,43 +1,22 @@
-// 학생증 스캔 시제품 — 테스트 데이터만, 서버에 아무것도 보내지 않아요 (기록은 이 휴대폰 브라우저에만 저장)
-import { decodeImageData, drawBarcode, encode128, encode39, encodeITF } from './barcode.js';
+// 학원증 스캔 — 등원 · 숙제 확인 · 하원
+// 등원·하원은 시각만 기록해요 (출결 체크·지각 알림톡과 연결하지 않아요)
+// 숙제 확인은 직원이 숙제를 먼저 본 뒤 스캔하고 결과를 골라야 오늘 수업의 숙제 칸에 들어가요
+import { decodeImageData } from './barcode.js';
 
-// ───────── 테스트 학생 (실제 학생 아님) ─────────
-const STUDENTS = [
-  { no: '100066', name: '김테스트', cls: 'Somnium (테스트반)', start: '15:00', fmt: 'Code 128' },
-  { no: '100067', name: '박연습', cls: 'Verta (테스트반)', start: '16:30', fmt: 'Code 128' },
-  { no: '100068', name: '이샘플', cls: 'Phonics (테스트반)', start: '14:00', fmt: 'Code 39' },
-  { no: '100069', name: '정예시', cls: 'Interstella (테스트반)', start: '17:00', fmt: 'ITF' },
-  { no: '100070', name: '최시험', cls: 'Silver Stella (테스트반)', start: '18:00', fmt: 'Code 128' },
-];
-const ACTIONS = { arrive: '등원·출석', homework: '숙제 확인', leave: '하원' };
-const HW = { done: '다 해 왔어요', part: '일부만 해 왔어요', none: '안 해 왔어요' };
-const LATE_MIN = 5; // 수업 시작 5분 넘으면 지각
+const ACTIONS = { arrive: '등원', homework: '숙제 확인', leave: '하원' };
+const HW = { done: '다 해 왔어요', partial: '일부만 해 왔어요', missing: '안 해 왔어요' };
+const HW_TAG = { done: 'done', partial: 'late', missing: 'no' };
 
 const $ = (id) => document.getElementById(id);
-const pad = (n) => String(n).padStart(2, '0');
-const now = () => new Date();
-const today = (d = now()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const hhmmss = (d) => `${hhmm(d)}:${pad(d.getSeconds())}`;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hm = (t) => String(t || '').slice(0, 5);
 
-// ───────── 기록 (이 브라우저에만) ─────────
-const KEY = 'scanTest:v1';
-const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
-const save = (db) => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch { /* 저장 공간 없음 */ } };
-const dayRecs = () => (load()[today()] || {});
-function putRec(no, action, rec) {
-  const db = load();
-  const d = (db[today()] ||= {});
-  d[`${no}|${action}`] = rec;
-  save(db);
-}
-
-// 바코드 값 → 학생 번호 (숫자만, 앞뒤 공백·체크 문자 정리)
-function findStudent(raw) {
-  const s = String(raw || '').trim().toUpperCase();
-  const digits = s.replace(/\D/g, '');
-  return STUDENTS.find((x) => x.no === s || x.no === digits || x.no === digits.replace(/^0+/, '')) || null;
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin', cache: 'no-store' });
+  if (r.status === 401) { $('login').hidden = false; throw new Error('로그인이 필요해요'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || '저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
+  return j;
 }
 
 // ───────── 화면 ─────────
@@ -47,9 +26,9 @@ function setMode(m) {
   for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
   const hint = $('hint');
   hint.className = 'hint' + (m === 'homework' ? ' hw' : '');
-  hint.textContent = m === 'arrive' ? '학생이 들어올 때 스캔하면 등원 시간이 기록돼요. 수업 시작 5분이 지나면 지각으로 표시돼요.'
-    : m === 'homework' ? '숙제를 먼저 직접 확인한 뒤 스캔하세요. 스캔하면 "다 해 옴 / 일부 / 안 해 옴"을 고르는 창이 떠요. 스캔만으로는 완료되지 않아요.'
-      : '학생이 나갈 때 스캔하면 하원 시간이 기록돼요.';
+  hint.textContent = m === 'arrive' ? '학생이 들어올 때 스캔하면 등원 시각이 기록돼요. 출결 체크나 학부모 알림은 나가지 않아요.'
+    : m === 'homework' ? '숙제를 먼저 직접 확인한 뒤 스캔하세요. 스캔하면 "다 해 옴 / 일부 / 안 해 옴"을 고르는 창이 떠요. 고른 결과가 오늘 수업 숙제 칸에 들어가요.'
+      : '학생이 나갈 때 스캔하면 하원 시각이 기록돼요. 학부모 알림은 나가지 않아요.';
   showIdle();
 }
 $('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'); if (b) setMode(b.dataset.mode); });
@@ -57,24 +36,34 @@ $('modes').addEventListener('click', (e) => { const b = e.target.closest('.mode'
 function showIdle() {
   const r = $('result');
   r.className = 'result idle';
-  r.textContent = `[${ACTIONS[mode]}] 카메라로 스캔하거나 아래에 학생 번호를 입력하세요`;
+  r.textContent = `[${ACTIONS[mode]}] 카메라로 스캔하거나 아래에 학원증 번호를 입력하세요`;
 }
 function show(kind, { name = '', cls = '', msg = '', sub = '' }) {
   const r = $('result');
   r.className = `result ${kind}`;
   r.innerHTML = `${name ? `<div class="name">${esc(name)}</div>` : ''}${cls ? `<div class="cls">${esc(cls)}</div>` : ''}<div class="msg">${esc(msg)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}`;
 }
-function renderLog() {
-  const recs = dayRecs();
-  const rows = Object.entries(recs).map(([k, v]) => { const [no, action] = k.split('|'); return { no, action, ...v }; })
-    .sort((a, b) => (b.iso || '').localeCompare(a.iso || ''));
-  $('log').innerHTML = rows.length ? rows.map((r) => {
-    const st = STUDENTS.find((s) => s.no === r.no) || { name: r.no };
-    const tag = r.action === 'arrive' ? (r.late ? '<span class="tag late">지각</span>' : '<span class="tag done">출석</span>')
-      : r.action === 'homework' ? `<span class="tag ${r.hw === 'done' ? 'done' : r.hw === 'part' ? 'late' : 'no'}">${esc(HW[r.hw])}</span>` : '<span class="tag">하원</span>';
-    return `<li><span class="t">${esc(r.at.slice(0, 5))}</span><span class="a">${esc(ACTIONS[r.action])}</span><b>${esc(st.name)}</b> ${tag}</li>`;
-  }).join('') : '<li class="muted" style="color:var(--muted)">아직 기록이 없어요</li>';
+
+let rows = [];
+async function loadLog() {
+  try { rows = (await api('/api/scan/log')).rows || []; } catch (e) { if (!$('login').hidden) return; }
+  renderLog();
 }
+function renderLog() {
+  const n = (k) => rows.filter((r) => r.kind === k).length;
+  $('count').textContent = `등원 ${n('arrive')} · 숙제 ${n('homework')} · 하원 ${n('leave')}`;
+  $('log').innerHTML = rows.length ? rows.map((r, i) => {
+    const tag = r.kind === 'homework' ? `<span class="tag ${HW_TAG[r.hw] || ''}">${esc(HW[r.hw] || '')}</span>` : r.kind === 'arrive' ? '<span class="tag done">등원</span>' : '<span class="tag">하원</span>';
+    return `<li><span class="t">${esc(hm(r.at))}</span><span class="a">${esc(ACTIONS[r.kind])}</span><b>${esc(r.name || '')}</b><span class="c">${esc(r.cls || '')}</span> ${tag}<button class="x" data-i="${i}">지우기</button></li>`;
+  }).join('') : '<li style="color:var(--muted)">아직 기록이 없어요</li>';
+}
+$('log').addEventListener('click', async (e) => {
+  const b = e.target.closest('.x'); if (!b) return;
+  const r = rows[Number(b.dataset.i)]; if (!r) return;
+  if (!confirm(`${r.name} 학생의 오늘 ${ACTIONS[r.kind]} 기록을 지울까요?${r.kind === 'homework' ? '\n오늘 수업 숙제 칸도 비워져요.' : ''}`)) return;
+  try { await api('/api/scan/undo', { student_id: r.student_id, kind: r.kind }); await loadLog(); show('idle', { msg: '기록을 지웠어요' }); } catch (err) { alert(err.message); }
+});
+$('refresh').addEventListener('click', loadLog);
 
 // 소리·진동 (성공 / 이미 처리 / 오류)
 let actx = null;
@@ -92,70 +81,65 @@ function beep(kind) {
   try { navigator.vibrate && navigator.vibrate(kind === 'ok' ? 80 : kind === 'dup' ? [60, 60, 60] : 300); } catch { /* */ }
 }
 
+
 // ───────── 처리 ─────────
 let busy = false;
-function handle(raw, via) {
+const clsOf = (st) => [st.cls, st.time ? `수업 ${st.time}` : ''].filter(Boolean).join(' · ');
+async function handle(raw, via) {
   if (busy) return;
-  const st = findStudent(raw);
-  if (!st) {
-    show('err', { msg: '학생을 찾을 수 없어요', sub: `읽은 번호: ${raw || '(없음)'} — 번호를 확인하고 아래에 직접 입력해 주세요.` });
+  const no = String(raw || '').trim().replace(/\D/g, '');
+  if (!no) { show('err', { msg: '번호를 읽지 못했어요', sub: `읽은 값: ${raw || '(없음)'}` }); beep('err'); return; }
+  busy = true;
+  let r;
+  try { r = await api('/api/scan', { card_no: no, kind: mode }); } catch (e) { busy = false; show('err', { msg: e.message }); beep('err'); return; }
+  busy = false;
+  if (r.notFound) {
+    show('err', { msg: '학생을 찾을 수 없어요', sub: `읽은 번호: ${no} — 관리 → 학생에서 이 학생의 학원증 번호를 확인해 주세요.` });
     beep('err');
     $('manual').classList.add('flash'); setTimeout(() => $('manual').classList.remove('flash'), 1500);
     return;
   }
-  const key = `${st.no}|${mode}`;
-  const prev = dayRecs()[key];
-  if (prev) {
-    const what = mode === 'homework' ? `숙제 확인 (${HW[prev.hw]})` : ACTIONS[mode];
-    show('dup', { name: st.name, cls: st.cls, msg: '이미 처리됐어요', sub: `오늘 ${prev.at.slice(0, 5)}에 ${what}으로 기록돼 있어요. 다시 기록하지 않았어요.` });
+  const st = r.student;
+  if (r.needHw) { askHomework(st, r.prev); return; }
+  if (r.dup) {
+    show('dup', { name: st.name, cls: clsOf(st), msg: '이미 기록됐어요', sub: `오늘 ${hm(r.at)}에 ${ACTIONS[mode]}으로 기록돼 있어요. 다시 기록하지 않았어요.` });
     beep('dup');
     return;
   }
-  const t = now();
-  if (mode === 'homework') { askHomework(st, t, via); return; }
-  const rec = { at: hhmmss(t), iso: t.toISOString(), via };
-  let msg = '', sub = '';
-  if (mode === 'arrive') {
-    const [h, m] = st.start.split(':').map(Number);
-    const startAt = new Date(t); startAt.setHours(h, m + LATE_MIN, 0, 0);
-    rec.late = t > startAt;
-    msg = rec.late ? `지각 등원 · ${hhmm(t)}` : `출석 · ${hhmm(t)}`;
-    sub = `수업 ${st.start} 시작 · 실제 연결 시: 오늘 수업 출결에 "${rec.late ? '지각' : '출석'}"과 등원 시간이 들어가요.`;
-  } else {
-    const arrived = dayRecs()[`${st.no}|arrive`];
-    msg = `하원 · ${hhmm(t)}`;
-    sub = arrived ? `등원 ${arrived.at.slice(0, 5)} → 하원 ${hhmm(t)}` : '오늘 등원 기록이 없어요. 등원 스캔을 빠뜨렸는지 확인해 주세요.';
-  }
-  putRec(st.no, mode, rec);
-  show('ok', { name: st.name, cls: st.cls, msg, sub });
+  const sub = mode === 'arrive' ? (r.other ? `하원 ${hm(r.other)}도 기록돼 있어요` : '등원 시각만 기록했어요')
+    : (r.other ? `등원 ${hm(r.other)} → 하원 ${hm(r.at)}` : '오늘 등원 기록이 없어요. 등원 스캔을 빠뜨렸는지 확인해 주세요.');
+  show('ok', { name: st.name, cls: clsOf(st), msg: `${ACTIONS[mode]} · ${hm(r.at)}`, sub });
   beep('ok');
-  renderLog();
+  loadLog();
 }
 
-function askHomework(st, t, via) {
+function askHomework(st, prev) {
   busy = true;
   const bg = document.createElement('div');
   bg.className = 'sheet-bg';
   bg.innerHTML = `<div class="sheet" role="dialog" aria-label="숙제 확인 결과">
-    <div class="name">${esc(st.name)}</div><div class="cls" style="color:var(--ink-2)">${esc(st.cls)}</div>
+    <div class="name">${esc(st.name)}</div><div class="cls" style="color:var(--ink-2)">${esc(clsOf(st))}</div>
+    ${prev ? `<div class="hint hw" style="margin-top:8px">오늘 ${esc(hm(prev.at))}에 "${esc(HW[prev.hw] || '')}"로 이미 기록돼 있어요. 고르면 바뀌어요.</div>` : ''}
     <div style="margin-top:8px;font-weight:650">숙제를 확인한 결과를 골라 주세요</div>
     <div class="choices">
       <button class="c-done" data-v="done">✓ 다 해 왔어요</button>
-      <button class="c-part" data-v="part">△ 일부만 해 왔어요</button>
-      <button class="c-no" data-v="none">✕ 안 해 왔어요</button>
+      <button class="c-part" data-v="partial">△ 일부만 해 왔어요</button>
+      <button class="c-no" data-v="missing">✕ 안 해 왔어요</button>
       <button data-v="">취소 (기록 안 함)</button>
     </div></div>`;
   const close = () => { bg.remove(); busy = false; };
-  bg.addEventListener('click', (e) => {
+  bg.addEventListener('click', async (e) => {
     const b = e.target.closest('button');
     if (!b && e.target !== bg) return;
     const v = b ? b.dataset.v : '';
     close();
     if (!v) { show('idle', { name: st.name, msg: '숙제 확인을 취소했어요. 기록하지 않았어요.' }); return; }
-    putRec(st.no, 'homework', { at: hhmmss(t), iso: t.toISOString(), via, hw: v });
-    show(v === 'done' ? 'ok' : 'dup', { name: st.name, cls: st.cls, msg: `숙제: ${HW[v]}`, sub: `${hhmm(t)} 확인 · 실제 연결 시: 오늘 수업의 숙제 칸에 들어가요.` });
-    beep(v === 'done' ? 'ok' : 'dup');
-    renderLog();
+    try {
+      const r = await api('/api/scan', { card_no: st.card_no, kind: 'homework', hw: v });
+      show(v === 'done' ? 'ok' : 'dup', { name: st.name, cls: clsOf(st), msg: `숙제: ${HW[v]}`, sub: `${hm(r.at)} 확인 · 오늘 수업 숙제 칸에 들어갔어요.` });
+      beep(v === 'done' ? 'ok' : 'dup');
+      loadLog();
+    } catch (err) { show('err', { name: st.name, msg: err.message }); beep('err'); }
   });
   document.body.appendChild(bg);
   bg.querySelector('.c-done').focus();
@@ -168,7 +152,6 @@ $('manual').addEventListener('submit', (e) => {
   handle(v, 'manual');
   $('num').value = '';
 });
-$('reset').addEventListener('click', () => { if (confirm('이 휴대폰의 테스트 기록을 모두 지울까요?')) { localStorage.removeItem(KEY); renderLog(); showIdle(); } });
 
 // ───────── 카메라 ─────────
 let stream = null, detector = null, timer = null, lastHit = { text: '', at: 0 }, pending = { text: '', at: 0 };
@@ -269,25 +252,11 @@ async function loop() {
   timer = setTimeout(loop, detector ? 150 : 110);
 }
 
-// ───────── 테스트 학생증 ─────────
-function drawCards() {
-  const box = $('idcards');
-  for (const s of STUDENTS) {
-    const c = document.createElement('canvas');
-    const w = s.fmt === 'Code 39' ? encode39(s.no) : s.fmt === 'ITF' ? encodeITF(s.no) : encode128(s.no);
-    drawBarcode(c, w, { module: 3, height: 90, label: s.no });
-    const d = document.createElement('div');
-    d.className = 'idcard';
-    d.innerHTML = `<b>${esc(s.name)}</b><div style="color:var(--muted);font-size:12px">${esc(s.cls)} · ${esc(s.fmt)}</div>`;
-    d.appendChild(c);
-    box.appendChild(d);
-  }
-}
 
-// 테스트용 (자동 검사에서 씀)
-window.__scanTest = { handle, findStudent, setMode, decodeImageData };
+window.__scan = { handle, setMode };
 
 setMode('arrive');
-renderLog();
-drawCards();
 pickEngine();
+api('/api/boot').then((b) => { if (b && b.me) $('who').textContent = `${b.me.name || ''}${b.academy ? ` · ${b.academy}` : ''}`; else $('login').hidden = false; }).catch(() => {});
+loadLog();
+setInterval(() => { if (!document.hidden && !busy) loadLog(); }, 20000);

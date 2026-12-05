@@ -25,6 +25,7 @@ export async function renderToday(main) {
       dateInput,
       h('button', { class: 'icon-btn', 'aria-label': '다음날', onclick: () => changeDate(addDays(S.date, 1)) }, icon('right'))),
     S.date !== kstToday() ? h('button', { class: 'btn small', onclick: () => changeDate(kstToday()) }, '오늘로') : null,
+    h('a', { class: 'btn small', href: '/scan.html', style: { textDecoration: 'none' } }, '📷 학원증 스캔'),
     h('label', { class: 'switch small', style: { marginLeft: 'auto' } },
       h('input', { type: 'checkbox', checked: S.allDays, onchange: (e) => { S.allDays = e.target.checked; load(); } }), '요일 상관없이 모든 반'));
   boardBox = h('div');
@@ -410,7 +411,8 @@ function studentRow(c, s) {
   const row = h('div', { class: 'stu', id: `stu-${s.id}` });
   const statusSlot = h('span', { class: 'st-slot' }, sendStatus(c, s));
   const alert = s.alert && s.alert.status === 'sent' ? h('span', { class: 'chip ok', title: '출결 즉시 알림' }, '출결 알림 ✓') : s.alert && s.alert.status === 'failed' ? h('span', { class: 'chip bad', title: s.alert.error }, '출결 알림 실패') : null;
-  row.append(h('div', { class: 'stu-head' }, h('span', { class: 'stu-name' }, s.name), statusSlot, alert));
+  const scan = s.scan ? h('span', { class: 'chip', title: '학원증 스캔 시각' }, [s.scan.arrive ? `등원 ${s.scan.arrive.slice(0, 5)}` : '', s.scan.leave ? `하원 ${s.scan.leave.slice(0, 5)}` : ''].filter(Boolean).join(' · ')) : null;
+  row.append(h('div', { class: 'stu-head' }, h('span', { class: 'stu-name' }, s.name), scan, statusSlot, alert));
 
   const attBox = h('div', { class: 'pick g4' });
   const reasonSel = h('select', { 'aria-label': '사유', onchange: () => setAtt(c, s, undefined, reasonSel.value) },
