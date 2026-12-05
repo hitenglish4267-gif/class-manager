@@ -8,6 +8,7 @@ import { generate, sendMessages, refreshIfExists, attendanceAlert, buildSendItem
 import { solapiStatus, solapiBalance, sendBatch, authMode, kakaoOnly } from './solapi.js';
 import { oauthStatus, getAccessToken } from './solapi-oauth.js';
 import { renderTemplate, checkKakaoFields, kakaoVariables, kakaoFieldText } from './render.js';
+import { HOMEWORK_CARDS } from './homework-cards.js';
 import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY_KINDS } from './defaults.js';
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
@@ -523,7 +524,7 @@ async function adminData(env) {
   const { director_pw, director_salt, ...safe } = settings;
   const teachers = await all(env, 'SELECT id, name, active, sort, (pw IS NOT NULL) AS has_pw FROM teachers ORDER BY active DESC, sort, name');
   const classes = await all(env, 'SELECT * FROM classes WHERE deleted = 0 ORDER BY sort, name');
-  const students = await all(env, 'SELECT id, name, class_id, phone, course_id, curriculum_id, start_seq, code, msg_style, solo, tracks, cur_days FROM students WHERE deleted = 0 ORDER BY name');
+  const students = await all(env, 'SELECT id, name, class_id, phone, course_id, curriculum_id, start_seq, code, msg_style, solo, tracks, cur_days, card_no FROM students WHERE deleted = 0 ORDER BY name');
   return {
     settings: safe, teachers, classes, students,
     solapi: solapiStatus(env), r2: r2Ready(env), ai: !!env.AI,
@@ -624,6 +625,7 @@ async function saveStudent(env, body) {
   if (body.delete) { await run(env, 'UPDATE students SET deleted = 1 WHERE id = ?', Number(body.id)); return { ok: true }; }
   const name = String(body.name || '').trim();
   if (!name) throw bad('학생 이름을 적어 주세요');
+  if (body.card_no !== undefined) await checkCardNo(env, body.card_no, body.id ? Number(body.id) : 0);
   const phone = normPhone(body.phone);
   const cls = body.class_id ? await first(env, 'SELECT id, course_id FROM classes WHERE id = ?', Number(body.class_id)) : null;
   const vals = [name, cls ? cls.id : null, phone, body.course_id ? Number(body.course_id) : (cls ? cls.course_id : null),
@@ -635,12 +637,63 @@ async function saveStudent(env, body) {
       await run(env, 'UPDATE students SET solo = COALESCE(?, solo), tracks = COALESCE(?, tracks), cur_days = COALESCE(?, cur_days) WHERE id = ?',
         body.solo == null ? null : (body.solo ? 1 : 0), body.tracks == null ? null : JSON.stringify(parseTracks(JSON.stringify(body.tracks))), body.cur_days == null ? null : String(body.cur_days).replace(/[^0-6,]/g, ''), Number(body.id));
     }
+    if (body.card_no !== undefined) await setCardNo(env, Number(body.id), body.card_no);
     return { ok: true, id: Number(body.id) };
   }
   const code = await uniqueCode(env);
   const id = (await run(env, 'INSERT INTO students (name, class_id, phone, course_id, curriculum_id, start_seq, msg_style, code, created_at) VALUES (?,?,?,?,?,?,?,?,?)', ...vals, code, kstNow().stamp)).meta.last_row_id;
+  if (body.card_no) await setCardNo(env, id, body.card_no);
   if (body.solo || body.tracks) await run(env, 'UPDATE students SET solo = ?, tracks = ?, cur_days = ? WHERE id = ?', body.solo ? 1 : 0, JSON.stringify(parseTracks(JSON.stringify(body.tracks || []))), String(body.cur_days || '').replace(/[^0-6,]/g, ''), id);
   return { ok: true, id };
+}
+
+// ───────── 학원증 바코드 번호 (숙제 앱과 같은 번호) ─────────
+const normCard = (v) => String(v ?? '').replace(/\D/g, '');
+async function checkCardNo(env, v, selfId) {
+  const no = normCard(v);
+  if (!no) return '';
+  if (no.length !== 6) throw bad('학원증 번호는 숫자 6자리예요 (예: 100001)');
+  const other = await first(env, 'SELECT id, name FROM students WHERE card_no = ? AND deleted = 0 AND id != ?', no, selfId || 0);
+  if (other) throw bad(`${no}번은 이미 ${other.name} 학생 학원증 번호예요`);
+  return no;
+}
+async function setCardNo(env, id, v) {
+  await run(env, 'UPDATE students SET card_no = ? WHERE id = ?', normCard(v), id);
+}
+
+// 숙제 앱 학원증 번호를 이름(같은 이름이 둘 이상이면 반 이름까지)으로 찾아 넣기
+async function matchCardNos(env, body) {
+  const src = body.useHomework ? HOMEWORK_CARDS.map(([cls, name, no]) => ({ cls, name, no })) : (body.rows || []);
+  const rows = src.map((r) => ({ cls: String(r.cls || r.class || '').trim(), name: String(r.name || '').trim(), no: normCard(r.no) }))
+    .filter((r) => r.name && r.no.length === 6);
+  const studs = await all(env, 'SELECT s.id, s.name, s.card_no, c.name AS cls FROM students s LEFT JOIN classes c ON c.id = s.class_id WHERE s.deleted = 0');
+  const key = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+  const byName = new Map();
+  for (const s of studs) { const k = key(s.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(s); }
+  const plan = new Map(); // student id -> no
+  const unmatched = [], ambiguous = [];
+  for (const r of rows) {
+    let c = byName.get(key(r.name)) || [];
+    if (c.length > 1) { const f = c.filter((s) => key(s.cls) === key(r.cls)); if (f.length) c = f; }
+    if (!c.length) { unmatched.push(r); continue; }
+    if (c.length > 1) { ambiguous.push(r); continue; }
+    plan.set(c[0].id, r.no);
+  }
+  const preview = !!body.preview;
+  let changed = 0, same = 0;
+  const stmts = [];
+  const taken = new Set(plan.values());
+  // 다른 학생이 같은 번호를 갖고 있으면 비우기 (번호는 한 학생에게만)
+  for (const s of studs) if (s.card_no && taken.has(s.card_no) && plan.get(s.id) !== s.card_no) stmts.push(env.DB.prepare("UPDATE students SET card_no = '' WHERE id = ?").bind(s.id));
+  for (const [id, no] of plan) {
+    const s = studs.find((x) => x.id === id);
+    if (s.card_no === no) { same++; continue; }
+    changed++;
+    stmts.push(env.DB.prepare('UPDATE students SET card_no = ? WHERE id = ?').bind(no, id));
+  }
+  if (!preview && stmts.length) await env.DB.batch(stmts);
+  const noCard = studs.filter((s) => !plan.has(s.id) && !(s.card_no && !taken.has(s.card_no))).map((s) => ({ name: s.name, cls: s.cls || '' }));
+  return { ok: true, preview, total: rows.length, matched: plan.size, changed, same, unmatched, ambiguous, noCard };
 }
 
 async function importStudents(env, body) {
@@ -1012,6 +1065,7 @@ export async function handleApi(request, env, ctx, url, version) {
     'POST /api/admin/class': () => { directorOnly(me); return saveClass(env, body); },
     'POST /api/admin/student': () => { directorOnly(me); return saveStudent(env, body); },
     'POST /api/admin/students/import': () => { directorOnly(me); return importStudents(env, body); },
+    'POST /api/admin/students/cardnos': () => { directorOnly(me); return matchCardNos(env, body); },
     'POST /api/admin/curriculum': () => { directorOnly(me); return saveCurriculum(env, body); },
     'POST /api/admin/curriculum/import': () => { directorOnly(me); return importCurriculum(env, body); },
     'POST /api/admin/lesson': () => { directorOnly(me); return saveLesson(env, body); },
