@@ -62,6 +62,8 @@ const MIGRATIONS = [
   "ALTER TABLE students ADD COLUMN cur_days TEXT DEFAULT ''",
   // 학원증 바코드 번호 (숙제 앱과 같은 6자리 번호)
   "ALTER TABLE students ADD COLUMN card_no TEXT DEFAULT ''",
+  // 학원증 스캔 기록 (등원·하원·숙제 확인) — 출결 알림은 보내지 않아요
+  'CREATE TABLE IF NOT EXISTS scans (date TEXT, student_id INTEGER, kind TEXT, at TEXT, hw TEXT DEFAULT \'\', by_name TEXT DEFAULT \'\', created_at TEXT, PRIMARY KEY(date, student_id, kind))',
 ];
 
 // 한 번만: "출결 즉시 알림" 칸에 들어간 지각 템플릿을 "지각 즉시 알림" 칸으로 옮기기 (2026-11-24, 원장님 요청)

@@ -137,10 +137,81 @@ async function today(env, me, url) {
   }
   return {
     date, dow: dowOf(date), board,
-    classes: ctx.classes.map((c) => ({ ...c, teacher_name: tMap.get(c.teacher_id) || '' })),
+    classes: await withScans(env, date, ctx.classes.map((c) => ({ ...c, teacher_name: tMap.get(c.teacher_id) || '' }))),
     lessons,
     curricula: [...ctx.curricula.values()].map((c) => ({ id: c.id, name: c.name, course_id: c.course_id, cycle: c.cycle })),
   };
+}
+
+// 오늘 수업 화면에 학원증 스캔 시각(등원·하원) 붙이기
+async function withScans(env, date, classes) {
+  const rows = await all(env, "SELECT student_id, kind, at FROM scans WHERE date = ? AND kind IN ('arrive', 'leave')", date).catch(() => []);
+  if (!rows.length) return classes;
+  const m = new Map();
+  for (const r of rows) { if (!m.has(r.student_id)) m.set(r.student_id, {}); m.get(r.student_id)[r.kind] = r.at; }
+  for (const c of classes) for (const s of c.students || []) if (m.has(s.id)) s.scan = m.get(s.id);
+  return classes;
+}
+
+// ───────── 학원증 스캔 (등원 · 숙제 확인 · 하원) ─────────
+// 등원·하원은 시각만 기록해요 (출결 체크·지각 알림톡과는 연결하지 않아요, 2026-12-05 원장님 요청)
+// 숙제 확인은 오늘 수업의 숙제 칸(완료·미흡·미제출)에 바로 들어가요
+const SCAN_HW = { done: 'done', part: 'partial', partial: 'partial', none: 'missing', missing: 'missing' };
+async function scanStudents(env) {
+  const list = await all(env, `SELECT s.id, s.name, s.card_no, c.name AS cls, c.time FROM students s LEFT JOIN classes c ON c.id = s.class_id
+    WHERE s.deleted = 0 AND s.card_no != '' ORDER BY s.card_no`);
+  return { list, today: kstNow().date };
+}
+async function scanLog(env, url) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('date') || '') ? url.searchParams.get('date') : kstNow().date;
+  const rows = await all(env, `SELECT x.student_id, x.kind, x.at, x.hw, x.by_name, s.name, s.card_no, c.name AS cls FROM scans x
+    LEFT JOIN students s ON s.id = x.student_id LEFT JOIN classes c ON c.id = s.class_id WHERE x.date = ? ORDER BY x.at DESC`, date);
+  return { date, rows };
+}
+async function scanSave(env, me, body, ctx) {
+  const kind = ['arrive', 'leave', 'homework'].includes(body.kind) ? body.kind : null;
+  if (!kind) throw bad('스캔 종류가 올바르지 않아요');
+  const no = String(body.card_no || '').replace(/\D/g, '');
+  const s = no ? await first(env, `SELECT s.id, s.name, s.class_id, s.card_no, c.name AS cls, c.time FROM students s LEFT JOIN classes c ON c.id = s.class_id
+    WHERE s.deleted = 0 AND (s.card_no = ? OR s.card_no = ?)`, no, no.padStart(6, '0')) : null;
+  if (!s) return { ok: false, notFound: true, card_no: no };
+  const t = kstNow();
+  const date = t.date;
+  const at = new Date(Date.now() + 9 * 3600e3).toISOString().slice(11, 19);
+  const prev = await first(env, 'SELECT at, hw FROM scans WHERE date = ? AND student_id = ? AND kind = ?', date, s.id, kind);
+  const student = { id: s.id, name: s.name, cls: s.cls || '', time: s.time || '', card_no: s.card_no };
+  if (kind !== 'homework') {
+    if (prev) return { ok: true, dup: true, student, at: prev.at };
+    await run(env, 'INSERT INTO scans (date, student_id, kind, at, by_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', date, s.id, kind, at, me.name || '', t.stamp);
+    const other = await first(env, 'SELECT at FROM scans WHERE date = ? AND student_id = ? AND kind = ?', date, s.id, kind === 'leave' ? 'arrive' : 'leave');
+    return { ok: true, student, at, other: other ? other.at : '' };
+  }
+  // 숙제: 결과를 골라야 기록돼요
+  const hw = SCAN_HW[body.hw];
+  if (!hw) return { ok: true, needHw: true, student, prev: prev ? { at: prev.at, hw: prev.hw } : null };
+  if (!s.class_id) throw bad(`${s.name} 학생은 반이 없어서 숙제 칸에 넣을 수 없어요`);
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO scans (date, student_id, kind, at, hw, by_name, created_at) VALUES (?, ?, 'homework', ?, ?, ?, ?)
+      ON CONFLICT(date, student_id, kind) DO UPDATE SET at = excluded.at, hw = excluded.hw, by_name = excluded.by_name`).bind(date, s.id, at, hw, me.name || '', t.stamp),
+    env.DB.prepare(`INSERT INTO days (date, student_id, class_id, hw, updated_at) VALUES (?, ?, ?, ?, ?)
+      ON CONFLICT(date, student_id) DO UPDATE SET hw = excluded.hw, updated_at = excluded.updated_at`).bind(date, s.id, s.class_id, hw, t.stamp),
+  ]);
+  ctx.waitUntil(refreshIfExists(env, date).catch(() => {}));
+  return { ok: true, student, at, hw };
+}
+async function scanUndo(env, body, ctx) {
+  const date = kstNow().date;
+  const kind = ['arrive', 'leave', 'homework'].includes(body.kind) ? body.kind : null;
+  const sid = Number(body.student_id);
+  if (!kind || !sid) throw bad('지울 기록을 찾을 수 없어요');
+  const prev = await first(env, 'SELECT hw FROM scans WHERE date = ? AND student_id = ? AND kind = ?', date, sid, kind);
+  if (!prev) return { ok: true };
+  const stmts = [env.DB.prepare('DELETE FROM scans WHERE date = ? AND student_id = ? AND kind = ?').bind(date, sid, kind)];
+  // 스캔으로 넣은 숙제 결과가 그대로면 숙제 칸도 비우기
+  if (kind === 'homework') stmts.push(env.DB.prepare("UPDATE days SET hw = '' WHERE date = ? AND student_id = ? AND hw = ?").bind(date, sid, prev.hw));
+  await env.DB.batch(stmts);
+  if (kind === 'homework') ctx.waitUntil(refreshIfExists(env, date).catch(() => {}));
+  return { ok: true };
 }
 
 async function saveAttendance(env, me, body, ctx) {
@@ -225,7 +296,8 @@ async function saveRecord(env, me, body, ctx) {
   for (const s of body.students || []) {
     if (!allowed.has(Number(s.id))) continue;
     stmts.push(env.DB.prepare(`INSERT INTO days (date, student_id, class_id, hw, comment, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(date, student_id) DO UPDATE SET hw = excluded.hw, comment = excluded.comment, updated_at = excluded.updated_at`)
+      ON CONFLICT(date, student_id) DO UPDATE SET hw = CASE WHEN excluded.hw = '' AND EXISTS (SELECT 1 FROM scans x WHERE x.date = days.date AND x.student_id = days.student_id AND x.kind = 'homework') THEN days.hw ELSE excluded.hw END,
+      comment = excluded.comment, updated_at = excluded.updated_at`)
       .bind(date, Number(s.id), classId, ['done', 'partial', 'missing', ''].includes(s.hw) ? s.hw : '', String(s.comment || ''), stamp));
     // 시험 점수: 화면에 있는 그대로 다시 저장 (지운 시험은 빠지게)
     if (Array.isArray(s.tests)) {
@@ -1023,6 +1095,10 @@ export async function handleApi(request, env, ctx, url, version) {
     'POST /api/works/delete': async () => { const w = await workRow(env, body.id); await assertStudent(env, me, w.student_id); return workDelete(env, w); },
     'GET /api/today': () => today(env, me, url),
     'POST /api/attendance': () => saveAttendance(env, me, body, ctx),
+    'GET /api/scan/students': () => scanStudents(env),
+    'GET /api/scan/log': () => scanLog(env, url),
+    'POST /api/scan': () => scanSave(env, me, body, ctx),
+    'POST /api/scan/undo': () => scanUndo(env, body, ctx),
     'POST /api/attendance/all': () => attendanceAll(env, me, body, ctx),
     'POST /api/record': () => saveRecord(env, me, body, ctx),
     'POST /api/student-curriculum': () => setStudentCurriculum(env, me, body),
