@@ -240,17 +240,18 @@ function secStudents() {
   const count = h('span', { class: 'small muted' });
   const draw = () => {
     const cName = (id) => (A.classes.find((c) => c.id === id) || {}).name || '반 없음';
-    const rows = A.students.filter((s) => (!q || s.name.includes(q) || String(s.phone || '').includes(q.replace(/\D/g, '') || '@@')) && (!cls || String(s.class_id) === cls));
+    const rows = A.students.filter((s) => (!q || s.name.includes(q) || String(s.phone || '').includes(q.replace(/\D/g, '') || '@@') || (s.card_no && q.replace(/\D/g, '') && s.card_no.includes(q.replace(/\D/g, '')))) && (!cls || String(s.class_id) === cls));
     count.textContent = `${rows.length}명`;
     list.replaceChildren(...(rows.length ? rows.map((s) => h('div', { class: 'list-item', onclick: () => editStudent(s, draw) },
       h('b', { style: { minWidth: '64px' } }, s.name), h('span', { class: 'small muted grow' }, cName(s.class_id)),
+      s.card_no ? h('span', { class: 'chip', title: '학원증 번호' }, `🪪 ${s.card_no}`) : null,
       h('span', { class: 'small muted' }, fmtPhone(s.phone)), s.phone ? null : h('span', { class: 'chip warn' }, '번호 없음'))) : [h('div', { class: 'empty' }, A.students.length ? '찾는 학생이 없어요' : '아직 학생이 없어요. "명단 불러오기"로 한 번에 넣을 수 있어요.')]));
   };
   draw();
-  const search = h('input', { class: 'input', placeholder: '이름·번호 찾기', oninput: debounce(() => { q = search.value.trim(); draw(); }, 150) });
+  const search = h('input', { class: 'input', placeholder: '이름·전화·학원증 번호 찾기', oninput: debounce(() => { q = search.value.trim(); draw(); }, 150) });
   const filter = h('select', { class: 'input', onchange: () => { cls = filter.value; draw(); } }, h('option', { value: '' }, '모든 반'), A.classes.map((c) => h('option', { value: c.id }, c.name)));
   return section('students', '학생',
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => importStudents(draw) }, '명단 불러오기 (엑셀·PDF·붙여넣기)'), h('button', { class: 'btn', onclick: () => editStudent(null, draw) }, icon('plus'), '학생 추가')),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => importStudents(draw) }, '명단 불러오기 (엑셀·PDF·붙여넣기)'), h('button', { class: 'btn', onclick: () => editStudent(null, draw) }, icon('plus'), '학생 추가'), h('button', { class: 'btn', onclick: () => matchCards(draw) }, '🪪 학원증 번호 맞추기')),
     h('div', { class: 'grid2 mt' }, search, filter), h('div', { class: 'row mt-s' }, count, h('span', { class: 'tiny muted' }, '· 학생을 지워도 지난 수업 기록은 남아요')), h('div', { class: 'mt-s' }, list));
 }
 function fmtPhone(p) { const d = String(p || '').replace(/\D/g, ''); if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`; if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`; return d; }
@@ -261,6 +262,7 @@ function editStudent(s, draw) {
   sheet(isNew ? '학생 추가' : s.name, (close) => {
     const name = h('input', { class: 'input', value: s.name });
     const phone = h('input', { class: 'input', value: fmtPhone(s.phone), inputmode: 'tel', placeholder: '010-0000-0000' });
+    const card = h('input', { class: 'input', value: s.card_no || '', inputmode: 'numeric', maxlength: 6, placeholder: '예: 100001' });
     const cls = h('select', { class: 'input' }, h('option', { value: '' }, '반 고르기'), A.classes.map((c) => h('option', { value: c.id, selected: c.id === s.class_id }, `${c.name}${c.type === 'individual' ? ' (개별)' : ''}`)));
     const course = h('select', { class: 'input' }, h('option', { value: '' }, '과정 고르기'), S.meta.courses.map((x) => h('option', { value: x.id, selected: x.id === s.course_id }, x.name)));
     const picker = curriculumPicker(course, s.curriculum_id, s.start_seq);
@@ -272,7 +274,8 @@ function editStudent(s, draw) {
     cls.addEventListener('change', paintInd); paintInd();
     const style = h('select', { class: 'input' }, [['', '전체 설정 따름'], ['basic', '알림톡 기본형'], ['cushion', '알림톡 쿠션멘트형']].map(([v, l]) => h('option', { value: v, selected: s.msg_style === v }, l)));
     return h('div', { class: 'stack' },
-      h('div', { class: 'grid2' }, field('이름', name), field('학부모 번호', phone)), field('반', cls), soloRow, indBox,
+      h('div', { class: 'grid2' }, field('이름', name), field('학부모 번호', phone)),
+      field('학원증 번호', card, '숙제 앱 학원증 바코드 아래 6자리 숫자와 같아요'), field('반', cls), soloRow, indBox,
       field('메시지 형식', style, '알림톡 템플릿을 넣은 경우에만 쓰여요'),
       !isNew && s.code ? h('div', { class: 'row' }, h('span', { class: 'small muted grow' }, '사진·영상 모아 보기 링크 (로그인 없이 열려요)'), h('button', { class: 'btn small', onclick: () => copyText(`${location.origin}/g/${s.code}`) }, icon('link'), '링크 복사')) : null,
       h('div', { class: 'row mt' },
@@ -283,7 +286,7 @@ function editStudent(s, draw) {
         h('button', { class: 'btn primary', style: { marginLeft: 'auto' }, onclick: async () => {
           const c = A.classes.find((x) => x.id === Number(cls.value));
           const ind = c && (c.type === 'individual' || soloBox.checked);
-          const body = { solo: !!(c && c.type !== 'individual' && soloBox.checked), id: s.id, name: name.value, phone: phone.value, class_id: Number(cls.value) || null, course_id: Number(course.value) || (c ? c.course_id : null), curriculum_id: ind ? Number(picker.cur.value) || null : s.curriculum_id, start_seq: ind && picker.start.value !== '' ? Number(picker.start.value) : (ind ? null : s.start_seq), msg_style: style.value };
+          const body = { solo: !!(c && c.type !== 'individual' && soloBox.checked), id: s.id, name: name.value, phone: phone.value, class_id: Number(cls.value) || null, course_id: Number(course.value) || (c ? c.course_id : null), curriculum_id: ind ? Number(picker.cur.value) || null : s.curriculum_id, start_seq: ind && picker.start.value !== '' ? Number(picker.start.value) : (ind ? null : s.start_seq), msg_style: style.value, card_no: card.value.replace(/\D/g, '') };
           try {
             const r = await api('/api/admin/student', body);
             body.phone = String(phone.value).replace(/\D/g, '');
@@ -292,6 +295,49 @@ function editStudent(s, draw) {
             draw(); close(); toast('저장했어요');
           } catch (e) { toast(e.message, true); }
         } }, '저장하기')));
+  });
+}
+
+// 숙제 앱 학원증 바코드 번호를 이 앱 학생 명단에 똑같이 넣기
+function matchCards(draw) {
+  sheet('🪪 학원증 번호 맞추기', (close) => {
+    const out = h('div');
+    const paste = h('textarea', { class: 'input', rows: 4, placeholder: '새로 학원증을 만든 학생만 넣을 때: 반 · 이름 · 번호를 한 줄에 한 명씩\n예) Verta 김다솜 100006' });
+    const parsePaste = () => paste.value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+      const no = (l.match(/\d{6}/) || [''])[0];
+      const parts = l.replace(no, ' ').split(/[\t,·|]+|\s+/).map((x) => x.trim()).filter(Boolean);
+      return parts.length >= 2 ? { cls: parts[0], name: parts.slice(1).join(''), no } : { cls: '', name: parts[0] || '', no };
+    }).filter((r) => r.name && r.no);
+    let last = null;
+    const run = async (src, preview) => {
+      out.replaceChildren(h('div', { class: 'muted small' }, preview ? '확인하는 중…' : '넣는 중…'));
+      try {
+        const r = await api('/api/admin/students/cardnos', { ...src, preview });
+        if (!preview) {
+          const fresh = await api('/api/admin'); A.students = fresh.students; draw();
+          toast(`학원증 번호 ${r.matched}명 맞췄어요`);
+        }
+        show(r, src, preview);
+      } catch (e) { out.replaceChildren(h('div', { class: 'note bad' }, e.message)); }
+    };
+    const list = (title, arr, cls) => arr.length ? h('div', { class: `note ${cls} small mt-s` }, h('b', null, `${title} ${arr.length}명: `), arr.map((x) => `${x.name}${x.cls ? `(${x.cls})` : ''}`).join(', ')) : null;
+    function show(r, src, preview) {
+      last = src;
+      out.replaceChildren(
+        h('div', { class: 'note ok' }, h('b', null, preview ? `${r.total}명 중 ${r.matched}명을 찾았어요.` : `${r.matched}명 학원증 번호를 넣었어요.`), ` (새로 넣음·바뀜 ${r.changed}명 · 이미 같음 ${r.same}명)`),
+        list('이 앱 명단에서 못 찾은 학생', r.unmatched, 'warn'),
+        list('같은 이름이 여러 명이라 못 정한 학생', r.ambiguous, 'warn'),
+        list('이 앱에만 있고 학원증 번호가 없는 학생', r.noCard, ''),
+        r.unmatched.length || r.ambiguous.length ? h('div', { class: 'tiny muted mt-s' }, '못 찾은 학생은 이름이 두 앱에서 다르게 적혀 있을 수 있어요. 학생을 눌러 "학원증 번호" 칸에 직접 적어 주세요.') : null,
+        preview ? h('div', { class: 'row mt', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn primary', disabled: !r.matched, onclick: () => run(last, false) }, `${r.matched}명 저장하기`)) : h('div', { class: 'row mt', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn', onclick: close }, '닫기')));
+    }
+    return h('div', { class: 'stack' },
+      h('div', { class: 'note small' }, '숙제 앱 학원증 바코드 번호를 학생 이름으로 찾아 그대로 넣어요. 같은 이름이 여러 명이면 반 이름으로 구분해요. 먼저 확인 화면이 나오고, 저장을 눌러야 바뀌어요.'),
+      h('button', { class: 'btn primary', onclick: () => run({ useHomework: true }, true) }, '숙제 앱 학원증 번호 그대로 넣기 (103명)'),
+      h('div', { class: 'tiny muted mt-s' }, '숙제 앱에 새 학생이 생기면 아래에 붙여 넣어도 돼요.'),
+      paste,
+      h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, h('button', { class: 'btn', onclick: () => { const rows = parsePaste(); if (!rows.length) { toast('반 · 이름 · 6자리 번호를 한 줄에 한 명씩 적어 주세요', true); return; } run({ rows }, true); } }, '붙여 넣은 번호 확인하기')),
+      out);
   });
 }
 

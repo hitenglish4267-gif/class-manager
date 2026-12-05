@@ -60,6 +60,8 @@ const MIGRATIONS = [
   "ALTER TABLE curricula ADD COLUMN cc4 TEXT DEFAULT ''",
   "ALTER TABLE students ADD COLUMN tracks TEXT DEFAULT ''",
   "ALTER TABLE students ADD COLUMN cur_days TEXT DEFAULT ''",
+  // 학원증 바코드 번호 (숙제 앱과 같은 6자리 번호)
+  "ALTER TABLE students ADD COLUMN card_no TEXT DEFAULT ''",
 ];
 
 // 한 번만: "출결 즉시 알림" 칸에 들어간 지각 템플릿을 "지각 즉시 알림" 칸으로 옮기기 (2026-11-24, 원장님 요청)
