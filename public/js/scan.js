@@ -26,7 +26,7 @@ function setMode(m) {
   for (const b of $('modes').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
   const hint = $('hint');
   hint.className = 'hint' + (m === 'homework' ? ' hw' : '');
-  hint.textContent = m === 'arrive' ? '학생이 들어올 때 스캔하면 등원 시각이 기록돼요. 출결 체크나 학부모 알림은 나가지 않아요.'
+  hint.textContent = m === 'arrive' ? '학생이 들어올 때 스캔하면 등원 시각이 기록되고 오늘 수업 출석이 "출석"으로 체크돼요. 학부모 알림은 나가지 않아요.'
     : m === 'homework' ? '숙제를 먼저 직접 확인한 뒤 스캔하세요. 스캔하면 "다 해 옴 / 일부 / 안 해 옴"을 고르는 창이 떠요. 고른 결과가 오늘 수업 숙제 칸에 들어가요.'
       : '학생이 나갈 때 스캔하면 하원 시각이 기록돼요. 학부모 알림은 나가지 않아요.';
   showIdle();
@@ -60,7 +60,7 @@ function renderLog() {
 $('log').addEventListener('click', async (e) => {
   const b = e.target.closest('.x'); if (!b) return;
   const r = rows[Number(b.dataset.i)]; if (!r) return;
-  if (!confirm(`${r.name} 학생의 오늘 ${ACTIONS[r.kind]} 기록을 지울까요?${r.kind === 'homework' ? '\n오늘 수업 숙제 칸도 비워져요.' : ''}`)) return;
+  if (!confirm(`${r.name} 학생의 오늘 ${ACTIONS[r.kind]} 기록을 지울까요?${r.kind === 'homework' ? '\n오늘 수업 숙제 칸도 비워져요.' : r.kind === 'arrive' ? '\n스캔으로 체크된 출석도 비워져요.' : ''}`)) return;
   try { await api('/api/scan/undo', { student_id: r.student_id, kind: r.kind }); await loadLog(); show('idle', { msg: '기록을 지웠어요' }); } catch (err) { alert(err.message); }
 });
 $('refresh').addEventListener('click', loadLog);
@@ -106,7 +106,8 @@ async function handle(raw, via) {
     beep('dup');
     return;
   }
-  const sub = mode === 'arrive' ? (r.other ? `하원 ${hm(r.other)}도 기록돼 있어요` : '등원 시각만 기록했어요')
+  const ATT = { present: '출석', late: '지각', absent: '결석' };
+  const sub = mode === 'arrive' ? (r.att ? `오늘 수업 출석: ${ATT[r.att] || r.att}` : '반이 없어 출석 체크는 못 했어요. 등원 시각만 기록했어요.')
     : (r.other ? `등원 ${hm(r.other)} → 하원 ${hm(r.at)}` : '오늘 등원 기록이 없어요. 등원 스캔을 빠뜨렸는지 확인해 주세요.');
   show('ok', { name: st.name, cls: clsOf(st), msg: `${ACTIONS[mode]} · ${hm(r.at)}`, sub });
   beep('ok');
