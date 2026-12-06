@@ -154,7 +154,7 @@ async function withScans(env, date, classes) {
 }
 
 // ───────── 학원증 스캔 (등원 · 숙제 확인 · 하원) ─────────
-// 등원·하원은 시각만 기록해요 (출결 체크·지각 알림톡과는 연결하지 않아요, 2026-12-05 원장님 요청)
+// 등원 스캔은 시각 기록 + 오늘 수업 출석을 '출석'으로 체크 (출결 알림톡은 보내지 않아요), 하원은 시각만 기록
 // 숙제 확인은 오늘 수업의 숙제 칸(완료·미흡·미제출)에 바로 들어가요
 const SCAN_HW = { done: 'done', part: 'partial', partial: 'partial', none: 'missing', missing: 'missing' };
 async function scanStudents(env) {
@@ -183,8 +183,19 @@ async function scanSave(env, me, body, ctx) {
   if (kind !== 'homework') {
     if (prev) return { ok: true, dup: true, student, at: prev.at };
     await run(env, 'INSERT INTO scans (date, student_id, kind, at, by_name, created_at) VALUES (?, ?, ?, ?, ?, ?)', date, s.id, kind, at, me.name || '', t.stamp);
+    // 등원 스캔 → 오늘 수업 출석을 '출석'으로 (아직 체크 안 했을 때만, 알림톡은 보내지 않아요)
+    let att = '';
+    if (kind === 'arrive' && s.class_id) {
+      const d = await first(env, 'SELECT att FROM days WHERE date = ? AND student_id = ?', date, s.id);
+      if (!d || !d.att) {
+        await run(env, `INSERT INTO days (date, student_id, class_id, att, att_at, updated_at) VALUES (?, ?, ?, 'present', ?, ?)
+          ON CONFLICT(date, student_id) DO UPDATE SET att = 'present', att_at = excluded.att_at, updated_at = excluded.updated_at`, date, s.id, s.class_id, t.stamp, t.stamp);
+        att = 'present';
+        ctx.waitUntil(refreshIfExists(env, date).catch(() => {}));
+      } else att = d.att;
+    }
     const other = await first(env, 'SELECT at FROM scans WHERE date = ? AND student_id = ? AND kind = ?', date, s.id, kind === 'leave' ? 'arrive' : 'leave');
-    return { ok: true, student, at, other: other ? other.at : '' };
+    return { ok: true, student, at, att, other: other ? other.at : '' };
   }
   // 숙제: 결과를 골라야 기록돼요
   const hw = SCAN_HW[body.hw];
@@ -207,10 +218,12 @@ async function scanUndo(env, body, ctx) {
   const prev = await first(env, 'SELECT hw FROM scans WHERE date = ? AND student_id = ? AND kind = ?', date, sid, kind);
   if (!prev) return { ok: true };
   const stmts = [env.DB.prepare('DELETE FROM scans WHERE date = ? AND student_id = ? AND kind = ?').bind(date, sid, kind)];
+  // 등원 기록을 지우면 스캔으로 넣은 '출석'도 비우기 (선생님이 지각·결석으로 바꿨으면 그대로)
+  if (kind === 'arrive') stmts.push(env.DB.prepare("UPDATE days SET att = '' WHERE date = ? AND student_id = ? AND att = 'present' AND reason = ''").bind(date, sid));
   // 스캔으로 넣은 숙제 결과가 그대로면 숙제 칸도 비우기
   if (kind === 'homework') stmts.push(env.DB.prepare("UPDATE days SET hw = '' WHERE date = ? AND student_id = ? AND hw = ?").bind(date, sid, prev.hw));
   await env.DB.batch(stmts);
-  if (kind === 'homework') ctx.waitUntil(refreshIfExists(env, date).catch(() => {}));
+  ctx.waitUntil(refreshIfExists(env, date).catch(() => {}));
   return { ok: true };
 }
 
