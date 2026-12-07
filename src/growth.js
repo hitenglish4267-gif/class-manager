@@ -331,6 +331,8 @@ export function buildFacts(settings, s, cur, prev, period) {
     period: { from: period.from, to: period.to, weeks: period.weeks || 1, unit: period.unit || (period.weeks === 2 ? 'w2' : 'w1'), label: `${period.from.slice(0, 4) !== period.to.slice(0, 4) ? period.from.slice(2, 4) + '.' : ''}${dateShort(period.from)} ~ ${dateShort(period.to)}` },
     attendance: { present: cnt.present, late: cnt.late, absent: cnt.absent },
     books: [...new Set(progress.map((p) => p.book).filter(Boolean))],
+    new_books: (() => { const pb = new Set(); for (const d of pDays) if (d.att === 'present' || d.att === 'late') for (const l of logsOf(prev, d.date, s, d.class_id)) if (l.book && !l.target.endsWith('tx')) pb.add(l.book);
+      if (!pb.size) return []; return [...new Set(progress.map((p) => p.book).filter(Boolean))].filter((b) => !pb.has(b) && b !== '추가 학습'); })(),
     progress, titles, next_plan: nextPlan,
     progress_rate: progress.length ? pct(progress.filter((p) => !p.changed).length, progress.length) : null,
     tests: testsNow, test_kinds: testKinds, test_series: testSeries,
@@ -367,6 +369,7 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   const lessonIds = [...new Set([...cur.logs.values()].map((l) => l.lesson_id).filter(Boolean))];
   const lessonTitle = new Map(lessonIds.length ? (await all(env, 'SELECT id, title FROM lessons WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lessonIds))).map((x) => [x.id, x.title]) : []);
   for (const l of cur.logs.values()) { l.book = curNames.get(l.curriculum_id) || ''; l.title = lessonTitle.get(l.lesson_id) || ''; }
+  for (const l of prev.logs.values()) l.book = curNames.get(l.curriculum_id) || '';
   const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name FROM students s
     LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0 ORDER BY s.id`);
   const existing = new Map((await all(env, 'SELECT * FROM reports WHERE kind = ? AND ref = ?', rkind, w.ref)).map((r) => [r.student_id, r]));
@@ -536,6 +539,7 @@ export function briefFor(f) {
     add('시험:');
     for (const t of f.tests) add(`- ${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`);
     for (const k of f.test_kinds || []) add(`- ${k.kind} 평균 ${k.avg ?? '-'}%${k.prevAvg != null ? ` (${prevWord(w)} ${k.prevAvg}%, 변화 ${k.change >= 0 ? '+' : ''}${k.change}%p)` : ''}${k.retests ? `, 재시험 ${k.retests}회` : ''}`);
+    if ((f.test_kinds || []).some((k) => k.change != null && k.change < 0)) add(`(점수가 지난 기간보다 낮아진 시험이 있어요. 학부모 글에서 '떨어졌다·하락' 같은 말이나 숫자 차이는 쓰지 말고, 지금 점수와 앞으로의 계획 위주로 부드럽게 써 주세요.${(f.new_books || []).length ? ` 이번 기간에 새 교재(${f.new_books.join(', ')})를 시작해 처음 배우는 내용이 많았다는 점을 자연스럽게 알려 주세요.` : ''})`);
   }
   for (const r of f.retests || []) add(`- 재시험 기록 ${dateShort(r.date)}: ${r.text}`);
   const hw = f.homework || {};
@@ -906,7 +910,7 @@ export function growthVars(settings, baseUrl, r, facts) {
     학원: settings.academy || '', 학원연락처: settings.academy_phone || '', 학생명: facts.student, 반: facts.class_name,
     기간: facts.period?.label || '', 날짜: facts.period?.label || '', 학습기간: facts.period?.label || '',
     학습내용: shortProgress(facts),
-    시험요약: tk.map((k) => `${k.kind} ${k.avg != null ? `평균 ${k.avg}%` : ''}${k.change != null ? `(${k.change >= 0 ? '+' : ''}${k.change})` : ''}`.trim()).join(', '),
+    시험요약: tk.map((k) => `${k.kind} ${k.avg != null ? `평균 ${k.avg}%` : ''}${k.change != null && k.change > 0 ? `(+${k.change})` : ''}`.trim()).join(', '),
     숙제현황: facts.homework && facts.homework.rate != null ? `${facts.homework.rate}%` : '',
     리포트코드: r.token, 리포트링크: baseUrl ? `${baseUrl}/r/${r.token}` : '',
   };
@@ -1014,13 +1018,19 @@ export function scoreCard(facts) {
   const kinds = (facts.test_kinds || []).filter((k) => k.avg != null);
   if (!kinds.length) return '';
   const L = labelsOf(facts.period);
-  const up = (v) => (v != null && v > 0 ? `<b class="up">▲ ${v}점</b>` : '');
+  // 오른 시험만 지난달과 나란히 보여줘요. 내려갔거나 같으면 이번 달 점수만 (새 교재·어려운 단원 때문일 수 있어서)
+  const rose = (k) => k.prevAvg != null && k.change != null && k.change > 0;
+  const up = (v) => `<b class="up">▲ ${v}점</b>`;
+  const totUp = facts.test_avg != null && facts.prev_test_avg != null && facts.test_avg > facts.prev_test_avg;
   const total = facts.test_avg != null ? `<div class="sc-top"><div><div class="sc-lb">${L.cur} 시험 평균</div><div class="sc-big">${facts.test_avg}<small>점</small></div></div>
-    ${facts.prev_test_avg != null ? `<div class="sc-prev">${L.prev} ${facts.prev_test_avg}점${facts.test_avg > facts.prev_test_avg ? `<br>${up(facts.test_avg - facts.prev_test_avg)} 올랐어요` : ''}</div>` : ''}</div>` : '';
+    ${totUp ? `<div class="sc-prev">${L.prev} ${facts.prev_test_avg}점<br>${up(facts.test_avg - facts.prev_test_avg)} 올랐어요</div>` : ''}</div>` : '';
   const row = (label, v, faded) => `<div class="bar"><span class="bl">${label}</span><span class="bt"><span class="bf" style="width:${Math.max(2, v)}%;background:${SERIES[0]};opacity:${faded ? 0.35 : 1}"></span></span><span class="bv">${v}점</span></div>`;
-  const rows = kinds.map((k) => `<div class="sc-k"><div class="sc-kn">${esc(k.kind)}${k.count ? ` <small>${k.count}회</small>` : ''} ${up(k.change)}</div>
-    ${k.prevAvg != null ? row(L.prev, k.prevAvg, true) : ''}${row(L.cur, k.avg, false)}</div>`).join('');
-  return `<div class="chart score-card">${total}<div class="ct">시험별 평균 점수 <small>(100점 기준)</small></div>${rows}</div>`;
+  const rows = kinds.map((k) => `<div class="sc-k"><div class="sc-kn">${esc(k.kind)}${k.count ? ` <small>${k.count}회</small>` : ''} ${rose(k) ? up(k.change) : ''}</div>
+    ${rose(k) ? row(L.prev, k.prevAvg, true) : ''}${row(L.cur, k.avg, false)}</div>`).join('');
+  const dropped = kinds.some((k) => k.change != null && k.change < 0);
+  const nb = facts.new_books || [];
+  const note = dropped && nb.length ? `<div class="sc-note">${L.cur}에는 새 교재 <b>${esc(nb.join(', '))}</b>을(를) 시작해서 처음 배우는 내용이 많았어요. 새 내용에 익숙해지는 동안 점수는 잠시 오르내릴 수 있어요. 학원에서 차근차근 다져 갈게요.</div>` : '';
+  return `<div class="chart score-card">${total}<div class="ct">시험별 평균 점수 <small>(100점 기준)</small></div>${rows}${note}</div>`;
 }
 
 // ───────── 전국 평균이 나오는 시험 (선생님이 직접 입력) ─────────
@@ -1118,7 +1128,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const body = [
     sec('학생 이름 및 학습 기간', head),
     sec(`${labelsOf(W).cur} 학습 진도`, prog + p(c.concepts)),
-    sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + testChart(facts.test_series, W) + tests : ''),
+    sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + (card && (tk.some((k) => k.change != null && k.change < 0)) ? '' : testChart(facts.test_series, W)) + tests : ''),
     sec('전국 평균과 함께 보는 시험 결과', extTestHtml(opts.ext)),
     sec('학습 성취도', ach),
     ps && ps.diag.length ? sec('영역별 진단', pamusDiagHtml(ps), 'skills-sec') : sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
@@ -1170,7 +1180,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .chart svg{width:100%;max-width:560px;height:auto;display:block}.chart .ax{font-size:10px;fill:#8a8ea0}.chart .lb{font-size:11px;font-weight:600;fill:#2b2a33}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#52514e;margin-bottom:4px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bar{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;margin:6px 0;font-size:13px}.bl{color:#6b6f80}.bt{background:#f0eef6;border-radius:6px;height:14px;overflow:hidden}.bf{display:block;height:100%;border-radius:0 4px 4px 0}.bv{font-weight:700;text-align:right}
-.score-card .sc-top,.ext-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.sc-lb{font-size:12px;color:#6b6f80}.sc-big{font-size:34px;font-weight:800;line-height:1.1;color:#1f3c88}.sc-big small{font-size:14px;font-weight:600;color:#6b6f80;margin-left:2px}.sc-prev{font-size:12px;color:#6b6f80;text-align:right}
+.score-card .sc-top,.ext-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.sc-lb{font-size:12px;color:#6b6f80}.sc-big{font-size:34px;font-weight:800;line-height:1.1;color:#1f3c88}.sc-big small{font-size:14px;font-weight:600;color:#6b6f80;margin-left:2px}.sc-prev{font-size:12px;color:#6b6f80;text-align:right}.sc-note{margin-top:10px;background:#f3f7ff;border-radius:10px;padding:10px 12px;font-size:13px;color:#3d4a66;line-height:1.6}
 .sc-k{margin:10px 0 4px}.sc-kn{font-size:13px;font-weight:700}.sc-kn small{font-weight:500;color:#8a8ea0}.sc-kn .up,.sc-prev .up{color:#1a9a6a;font-size:12px;margin-left:4px}
 .ext{border:1px solid #ece9f5;border-radius:12px;padding:12px;margin:8px 0;background:#fff}.ext-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.ext-h small{color:#8a8ea0}.radar{width:190px;max-width:55%;height:auto}.radar .lb{font-size:12px;font-weight:600;fill:#2b2a33}
 ${PAMUS_CSS}
