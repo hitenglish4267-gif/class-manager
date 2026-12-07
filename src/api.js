@@ -13,7 +13,7 @@ import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
 import { pamusDay, savePamusGrades, savePamusAreas, savePamusTrack, savePamusStyle, loadChips, saveChip, TRACKS } from './pamus.js';
-import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, autoPlan, PLAN_FIELDS } from './growth.js';
+import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, autoPlan, PLAN_FIELDS } from './growth.js';
 
 const SESSION_DAYS = 60;
 
@@ -499,11 +499,13 @@ async function reportGet(env, me, url) {
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to) : [];
   const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
+  const ext = facts.period ? await extTestsFor(env, r.student_id, facts.period.from, facts.period.to) : [];
   const base = String(settings.base_url || '').replace(/\/+$/, '');
   return {
     id: r.id, student: r.student_name, student_id: r.student_id, kind: r.kind, ref: r.ref, status: r.status, source: r.source, model: r.model, error: r.error, edited: !!r.edited,
     viewed_at: r.viewed_at, link: base ? `${base}/r/${r.token}` : `/r/${r.token}`, content: c,
-    text: reportText(settings, facts, c, plan), html: reportHtml(settings, r, facts, c, { noTools: true, works, plan, workSrc: (w) => `/api/works/${w.id}/img` }),
+    ext, unit: facts.period ? facts.period.unit : '', period: facts.period ? { from: facts.period.from, to: facts.period.to } : null,
+    text: reportText(settings, facts, c, plan, ext), html: reportHtml(settings, r, facts, c, { noTools: true, works, plan, ext, workSrc: (w) => `/api/works/${w.id}/img` }),
   };
 }
 async function reportEdit(env, me, body) {
@@ -1042,6 +1044,20 @@ export async function handleApi(request, env, ctx, url, version) {
     },
     'GET /api/admin/pamus-chips': async () => { directorOnly(me); return { chips: await loadChips(env, { activeOnly: false }), tracks: TRACKS }; },
     'POST /api/admin/pamus-chip': async () => { directorOnly(me); try { return await saveChip(env, body); } catch (e) { throw bad(e.message); } },
+    'POST /api/ext-test': async () => {
+      await assertStudent(env, me, body.student_id);
+      if (body.delete) { await run(env, 'DELETE FROM ext_tests WHERE id = ? AND student_id = ?', Number(body.id), Number(body.student_id)); return { ok: true }; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(body.date || ''))) throw bad('날짜를 넣어 주세요');
+      const areas = (Array.isArray(body.areas) ? body.areas : []).slice(0, 8).map((a) => ({ name: String(a.name || '').trim().slice(0, 20), score: a.score === '' || a.score == null ? '' : Number(a.score), max: Number(a.max) || 100, nat: a.nat === '' || a.nat == null ? '' : Number(a.nat) }))
+        .filter((a) => a.name && a.score !== '' && !isNaN(a.score));
+      if (!areas.length) throw bad('영역별 점수를 하나 이상 넣어 주세요');
+      if (areas.some((a) => (a.nat !== '' && isNaN(a.nat)) || a.score > a.max)) throw bad('점수를 다시 확인해 주세요 (만점보다 클 수 없어요)');
+      const name = String(body.name || '').trim().slice(0, 40) || '시험';
+      const now = kstNow().stamp;
+      if (body.id) await run(env, 'UPDATE ext_tests SET date = ?, name = ?, areas = ?, teacher_id = ?, updated_at = ? WHERE id = ? AND student_id = ?', body.date, name, JSON.stringify(areas), me.id || null, now, Number(body.id), Number(body.student_id));
+      else await run(env, 'INSERT INTO ext_tests (student_id, date, name, areas, teacher_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)', Number(body.student_id), body.date, name, JSON.stringify(areas), me.id || null, now);
+      return { ok: true };
+    },
     'GET /api/report': () => reportGet(env, me, url),
     'POST /api/report/edit': () => reportEdit(env, me, body),
     'POST /api/report/regenerate': () => reportRegenerate(env, me, body),

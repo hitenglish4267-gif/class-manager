@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS track_days (date TEXT, class_id INTEGER, keys TEXT, u
 CREATE TABLE IF NOT EXISTS works (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT, student_id INTEGER, date TEXT, r2key TEXT, mime TEXT, size INTEGER, type TEXT DEFAULT 'writing', memo TEXT DEFAULT '', comment TEXT DEFAULT '', ai TEXT DEFAULT '', include INTEGER DEFAULT 1, status TEXT DEFAULT 'new', error TEXT DEFAULT '', model TEXT DEFAULT '', teacher_id INTEGER, created_at TEXT, updated_at TEXT);
 CREATE INDEX IF NOT EXISTS works_student ON works(student_id, date);
 CREATE UNIQUE INDEX IF NOT EXISTS works_token ON works(token);
+CREATE TABLE IF NOT EXISTS ext_tests (id INTEGER PRIMARY KEY AUTOINCREMENT, student_id INTEGER, date TEXT, name TEXT, areas TEXT, teacher_id INTEGER, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS ext_tests_student ON ext_tests(student_id, date);
 `;
 
 // 반 하나에 진도표 여러 개 (예: 월·수·목 실버스텔라, 화·금 영어홀릭)

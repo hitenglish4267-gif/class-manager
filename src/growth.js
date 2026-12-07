@@ -913,13 +913,14 @@ export function growthVars(settings, baseUrl, r, facts) {
 }
 
 // ───────── 텍스트 (카카오톡 복사용) ─────────
-export function reportText(settings, facts, c, plan) {
+export function reportText(settings, facts, c, plan, ext) {
   const L = [];
   const sec = (t, body) => { const b = Array.isArray(body) ? body.filter(Boolean).map((x) => `- ${x}`).join('\n') : String(body || '').trim(); if (b) L.push(`■ ${t}\n${b}`); };
   const W = facts.period || 1;
   L.push(`[${settings.academy || '학원'}] ${labelsOf(W).name}`, `${facts.student} · ${facts.period.label}`);
   sec(`${labelsOf(W).cur} 학습 진도`, [...(facts.progress || []).map((p) => `${dateShort(p.date)} ${p.done}`), c.concepts]);
   sec(`${labelsOf(W).cur} 시험 결과`, (facts.tests || []).map((t) => `${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`));
+  sec('전국 평균과 함께 보는 시험 결과', extTestLines(ext));
   sec('학습 성취도', c.overview);
   const ps = pamusSections(facts.pamus, c);
   if (ps && ps.diag.length) sec('영역별 진단', pamusText(ps));
@@ -1006,6 +1007,70 @@ export function homeworkChart(hw, weeks) {
   return `<div class="chart"><div class="ct">숙제 완료율</div>${hw.prev_rate != null ? row(labelsOf(weeks).prev, hw.prev_rate, true) : ''}${row(labelsOf(weeks).cur, hw.rate, false)}</div>`;
 }
 
+// ───────── 월간·분기: 이번 달 내 점수 카드 (반·학원 평균과 비교하지 않고, 지난달의 나와만 비교) ─────────
+export function scoreCard(facts) {
+  const unit = facts.period && facts.period.unit;
+  if (!['month', 'quarter', 'consult'].includes(unit)) return '';
+  const kinds = (facts.test_kinds || []).filter((k) => k.avg != null);
+  if (!kinds.length) return '';
+  const L = labelsOf(facts.period);
+  const up = (v) => (v != null && v > 0 ? `<b class="up">▲ ${v}점</b>` : '');
+  const total = facts.test_avg != null ? `<div class="sc-top"><div><div class="sc-lb">${L.cur} 시험 평균</div><div class="sc-big">${facts.test_avg}<small>점</small></div></div>
+    ${facts.prev_test_avg != null ? `<div class="sc-prev">${L.prev} ${facts.prev_test_avg}점${facts.test_avg > facts.prev_test_avg ? `<br>${up(facts.test_avg - facts.prev_test_avg)} 올랐어요` : ''}</div>` : ''}</div>` : '';
+  const row = (label, v, faded) => `<div class="bar"><span class="bl">${label}</span><span class="bt"><span class="bf" style="width:${Math.max(2, v)}%;background:${SERIES[0]};opacity:${faded ? 0.35 : 1}"></span></span><span class="bv">${v}점</span></div>`;
+  const rows = kinds.map((k) => `<div class="sc-k"><div class="sc-kn">${esc(k.kind)}${k.count ? ` <small>${k.count}회</small>` : ''} ${up(k.change)}</div>
+    ${k.prevAvg != null ? row(L.prev, k.prevAvg, true) : ''}${row(L.cur, k.avg, false)}</div>`).join('');
+  return `<div class="chart score-card">${total}<div class="ct">시험별 평균 점수 <small>(100점 기준)</small></div>${rows}</div>`;
+}
+
+// ───────── 전국 평균이 나오는 시험 (선생님이 직접 입력) ─────────
+export async function extTestsFor(env, studentId, from, to) {
+  if (!from || !to) return [];
+  const rows = await all(env, 'SELECT * FROM ext_tests WHERE student_id = ? AND date >= ? AND date <= ? ORDER BY date', Number(studentId), from, to).catch(() => []);
+  return rows.map((r) => ({ id: r.id, date: r.date, name: r.name, areas: (() => { try { return JSON.parse(r.areas || '[]'); } catch { return []; } })() }));
+}
+const NAT = '#a3a7b8';
+function radar(areas) {
+  const n = areas.length;
+  if (n < 3 || n > 8) return '';
+  const S = 260, cx = S / 2, cy = S / 2 + 4, R = 82;
+  const pt = (i, v) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return [cx + Math.cos(a) * R * v / 100, cy + Math.sin(a) * R * v / 100]; };
+  const poly = (vals) => vals.map((v, i) => pt(i, Math.max(0, Math.min(100, v))).map((x) => x.toFixed(1)).join(',')).join(' ');
+  const rings = [25, 50, 75, 100].map((v) => `<polygon points="${poly(areas.map(() => v))}" fill="none" stroke="#e6e4ee" stroke-width="1"/>`).join('');
+  const spokes = areas.map((_, i) => { const [x, y] = pt(i, 100); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#e6e4ee"/>`; }).join('');
+  const labels = areas.map((a, i) => { const [x, y] = pt(i, 122); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" class="lb">${esc(a.name)}</text>`; }).join('');
+  const nat = areas.every((a) => a.natPct != null) ? `<polygon points="${poly(areas.map((a) => a.natPct))}" fill="none" stroke="${NAT}" stroke-width="2" stroke-dasharray="4 3"/>` : '';
+  const me = `<polygon points="${poly(areas.map((a) => a.pct))}" fill="${SERIES[0]}" fill-opacity="0.18" stroke="${SERIES[0]}" stroke-width="2"/>`
+    + areas.map((a, i) => { const [x, y] = pt(i, a.pct); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${SERIES[0]}" stroke="#fff" stroke-width="2"><title>${esc(a.name)} ${a.score}</title></circle>`; }).join('');
+  return `<svg class="radar" viewBox="0 0 ${S} ${S}" role="img" aria-label="영역별 점수 그래프">${rings}${spokes}${nat}${me}${labels}</svg>`;
+}
+const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
+export function extTestHtml(list) {
+  const out = (list || []).map((t) => {
+    const areas = (t.areas || []).map((a) => {
+      const max = num(a.max) || 100, score = num(a.score), nat = num(a.nat);
+      return score == null ? null : { name: String(a.name || '').trim() || '영역', score, max, nat, pct: Math.round((score / max) * 100), natPct: nat != null ? Math.round((nat / max) * 100) : null };
+    }).filter(Boolean);
+    if (!areas.length) return '';
+    const sum = areas.reduce((a, x) => a + x.score, 0), maxSum = areas.reduce((a, x) => a + x.max, 0);
+    const hasNat = areas.some((a) => a.nat != null);
+    const f = (v) => String(Math.round(v * 10) / 10);
+    const bar = (label, v, txt, col) => `<div class="bar"><span class="bl">${label}</span><span class="bt"><span class="bf" style="width:${Math.max(2, Math.min(100, v))}%;background:${col}"></span></span><span class="bv">${txt}</span></div>`;
+    const rows = areas.map((a) => `<div class="sc-k"><div class="sc-kn">${esc(a.name)}</div>${bar('내 점수', a.pct, f(a.score), SERIES[0])}${a.nat != null ? bar('전국 평균', a.natPct, f(a.nat), NAT) : ''}</div>`).join('');
+    const legend = hasNat ? `<div class="legend"><span><i style="background:${SERIES[0]}"></i>내 점수</span><span><i style="background:${NAT}"></i>전국 평균</span></div>` : '';
+    return `<div class="ext"><div class="ext-h"><b>${esc(t.name || '시험')}</b><small>${esc(dateShort(t.date))}</small></div>
+      <div class="ext-top"><div><div class="sc-lb">총점</div><div class="sc-big">${f(sum)}<small>/${f(maxSum)}</small></div></div>${radar(areas)}</div>
+      ${legend}${rows}</div>`;
+  }).join('');
+  return out;
+}
+export function extTestLines(list) {
+  return (list || []).map((t) => {
+    const parts = (t.areas || []).filter((a) => num(a.score) != null).map((a) => `${a.name} ${a.score}${num(a.nat) != null ? `(전국 평균 ${a.nat})` : ''}`);
+    return parts.length ? `${dateShort(t.date)} ${t.name || '시험'}: ${parts.join(', ')}` : '';
+  }).filter(Boolean);
+}
+
 const LEVEL_COLOR = { 도입: '#ffe3cc', 발전: '#fff1b8', 안정: '#d8f0c8', 심화: '#d8e8ff' };
 function skillsHtml(list) {
   if (!list || !list.length) return '';
@@ -1035,8 +1100,9 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
     <div><b>출결</b>출석 ${att.present || 0} · 지각 ${att.late || 0} · 결석 ${att.absent || 0}</div></div>`; // 담당 선생님 이름은 학부모 리포트에 쓰지 않아요 (원장님 요청)
   const prog = (facts.progress || []).length ? `<table><thead><tr><th>날짜</th><th>교재</th><th>완료한 진도</th></tr></thead><tbody>${facts.progress.map((x) => `<tr><td>${esc(dateShort(x.date))}</td><td>${esc(x.book)}</td><td>${esc(x.done)}${x.changed ? `<div class="sub">계획: ${esc(x.planned)}</div>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
   const tk = facts.test_kinds || [];
+  const card = scoreCard(facts); // 월간·분기는 점수 카드가 평균을 보여줘서 아래 요약 칩은 빼요
   const tests = (facts.tests || []).length ? `<table><thead><tr><th>날짜</th><th>시험</th><th>점수</th><th>결과</th></tr></thead><tbody>${facts.tests.map((t) => `<tr><td>${esc(dateShort(t.date))}</td><td>${esc(t.kind)}</td><td>${esc(t.score)}</td><td>${esc(t.result)}</td></tr>`).join('')}</tbody></table>
-    <div class="chips">${tk.map((k) => `<span class="chip">${esc(k.kind)} 평균 ${k.avg != null ? `${k.avg}%` : '-'}${k.change != null ? ` <b class="${k.change >= 0 ? 'up' : 'down'}">${k.change >= 0 ? '▲' : '▼'} ${Math.abs(k.change)}</b> <small>${prevWord(W)} 대비</small>` : ''}</span>`).join('')}</div>
+    ${card ? '' : `<div class="chips">${tk.map((k) => `<span class="chip">${esc(k.kind)} 평균 ${k.avg != null ? `${k.avg}%` : '-'}${k.change != null ? ` <b class="${k.change >= 0 ? 'up' : 'down'}">${k.change >= 0 ? '▲' : '▼'} ${Math.abs(k.change)}</b> <small>${prevWord(W)} 대비</small>` : ''}</span>`).join('')}</div>`}
     ${(facts.retests || []).length ? `<div class="sub">재시험: ${facts.retests.map((x) => esc(`${dateShort(x.date)} ${x.text}`)).join(' / ')}</div>` : ''}` : '';
   const areas = (facts.areas || []).length ? `<div class="areas">${facts.areas.map((a) => `<div class="area"><div class="an">${esc(a.name)}${a.trend ? ` <small class="tr ${a.trend === '상승' ? 'up' : a.trend === '하락' ? 'down' : ''}">${esc(a.trend)}</small>` : ''}</div><div>${a.marks.map((m) => { const base = m.replace(/ \d+회$/, ''); return `<span class="mk" style="background:${MARK_COLOR[base] || '#eee'}">${esc(m)}</span>`; }).join('')}</div></div>`).join('')}</div>` : '';
   const hw = facts.homework || {};
@@ -1052,7 +1118,8 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const body = [
     sec('학생 이름 및 학습 기간', head),
     sec(`${labelsOf(W).cur} 학습 진도`, prog + p(c.concepts)),
-    sec(`${labelsOf(W).cur} 시험 결과`, tests ? testChart(facts.test_series, W) + tests : ''),
+    sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + testChart(facts.test_series, W) + tests : ''),
+    sec('전국 평균과 함께 보는 시험 결과', extTestHtml(opts.ext)),
     sec('학습 성취도', ach),
     ps && ps.diag.length ? sec('영역별 진단', pamusDiagHtml(ps), 'skills-sec') : sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
     sec(`${callName(facts.student)}의 학습 모습`, look, 'mint'),
@@ -1103,6 +1170,9 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .chart svg{width:100%;max-width:560px;height:auto;display:block}.chart .ax{font-size:10px;fill:#8a8ea0}.chart .lb{font-size:11px;font-weight:600;fill:#2b2a33}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#52514e;margin-bottom:4px}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .bar{display:grid;grid-template-columns:64px 1fr 44px;align-items:center;gap:8px;margin:6px 0;font-size:13px}.bl{color:#6b6f80}.bt{background:#f0eef6;border-radius:6px;height:14px;overflow:hidden}.bf{display:block;height:100%;border-radius:0 4px 4px 0}.bv{font-weight:700;text-align:right}
+.score-card .sc-top,.ext-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}.sc-lb{font-size:12px;color:#6b6f80}.sc-big{font-size:34px;font-weight:800;line-height:1.1;color:#1f3c88}.sc-big small{font-size:14px;font-weight:600;color:#6b6f80;margin-left:2px}.sc-prev{font-size:12px;color:#6b6f80;text-align:right}
+.sc-k{margin:10px 0 4px}.sc-kn{font-size:13px;font-weight:700}.sc-kn small{font-weight:500;color:#8a8ea0}.sc-kn .up,.sc-prev .up{color:#1a9a6a;font-size:12px;margin-left:4px}
+.ext{border:1px solid #ece9f5;border-radius:12px;padding:12px;margin:8px 0;background:#fff}.ext-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.ext-h small{color:#8a8ea0}.radar{width:190px;max-width:55%;height:auto}.radar .lb{font-size:12px;font-weight:600;fill:#2b2a33}
 ${PAMUS_CSS}
 @media print{body{background:#fff}.tools{display:none}main{padding:0}.sec{border-color:#e6e3ee}}
 </style></head><body><main>
@@ -1154,7 +1224,8 @@ export async function reportPage(env, request, token) {
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to).catch(() => []) : [];
   const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
-  return new Response(reportHtml(settings, r, facts, c, { works, plan }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const ext = facts.period ? await extTestsFor(env, r.student_id, facts.period.from, facts.period.to) : [];
+  return new Response(reportHtml(settings, r, facts, c, { works, plan, ext }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
 /** 리포트 속 결과물 사진: 리포트 비밀번호를 통과한 경우에만 */
 export async function reportWorkImage(env, request, token, wtoken) {
