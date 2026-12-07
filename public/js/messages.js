@@ -327,6 +327,7 @@ export async function renderMessages(main) {
             try { await api('/api/report/regenerate', { id: R.id }); toast('새로 썼어요'); close(); openReport(m); load(); } catch (err) { toast(err.message, true); e.target.disabled = false; }
           } }, 'AI 다시 쓰기'),
           h('button', { class: 'btn small', onclick: () => copyText(R.text) }, '카카오톡용 텍스트 복사'),
+          ['month', 'quarter'].includes(R.unit) ? h('button', { class: 'btn small', onclick: () => openExtTests(R, () => { close(); openReport(m); }) }, '전국 평균 시험 결과 넣기') : null,
           h('button', { class: 'btn small', onclick: () => frame.contentWindow && frame.contentWindow.print() }, 'PDF 저장 · 인쇄'),
           h('button', { class: 'btn small ghost', onclick: () => copyText(R.link) }, '학부모 링크 복사')),
         frame, edit,
@@ -453,6 +454,7 @@ async function renderConsult(main, seg) {
         h('div', { class: 'row', style: { marginBottom: '8px' } },
           h('button', { class: 'btn small primary', onclick: () => frame.contentWindow && frame.contentWindow.print() }, 'PDF 저장 · 인쇄'),
           h('button', { class: 'btn small', onclick: () => copyText(R.text) }, '텍스트 복사'),
+          h('button', { class: 'btn small', onclick: () => openExtTests(R, () => { close(); viewConsult(id, st); }) }, '전국 평균 시험 결과 넣기'),
           h('button', { class: 'btn small', onclick: async (e) => { close(); await make(st || { id: R.student_id }, e.target, true); } }, 'AI 다시 쓰기')),
         frame);
     });
@@ -500,4 +502,55 @@ async function openPlans(kind, ref, onDone) {
     }
     return wrap;
   }, { onClose: () => onDone && onDone() });
+}
+
+// 전국 평균이 나오는 시험 결과 (선생님이 직접 입력) — 월간·분기·상담 리포트에 그래프로 들어가요
+const EXT_AREAS = ['Reading', 'Voca', 'Listening', 'Structure'];
+function openExtTests(R, onDone) {
+  const list = R.ext || [];
+  const per = R.period || {};
+  const today = kstToday();
+  const defDate = per.to && today > per.to ? per.to : per.from && today < per.from ? per.from : today;
+  sheet(`${R.student} · 전국 평균 시험 결과`, (close) => {
+    const wrap = h('div');
+    function form(t) {
+      const name = h('input', { class: 'input', placeholder: '시험 이름 (예: Pre Stella_B5)', value: t ? t.name : '' });
+      const date = h('input', { class: 'input', type: 'date', value: t ? t.date : defDate, style: { width: 'auto' } });
+      const rowsBox = h('div');
+      const addRow = (a = {}) => {
+        const inp = (v, ph, w, type = 'number') => h('input', { class: 'input', type, inputmode: type === 'number' ? 'decimal' : undefined, placeholder: ph, value: v ?? '', style: { width: w } });
+        const r = h('div', { class: 'row', style: { gap: '6px', marginTop: '6px', flexWrap: 'nowrap' } },
+          inp(a.name, '영역', '96px', 'text'), inp(a.score, '내 점수', '72px'), inp(a.max ?? 100, '만점', '60px'), inp(a.nat, '전국 평균', '78px'),
+          h('button', { class: 'btn small ghost', type: 'button', onclick: () => r.remove() }, '빼기'));
+        rowsBox.append(r);
+      };
+      (t ? t.areas : EXT_AREAS.map((n) => ({ name: n }))).forEach(addRow);
+      return h('div', { class: 'card', style: { padding: '12px', marginTop: '10px' } },
+        h('div', { class: 'small muted' }, t ? '결과 고치기' : '새 시험 결과 넣기'),
+        h('div', { class: 'row mt-s', style: { gap: '6px' } }, name, date),
+        h('div', { class: 'tiny muted mt-s' }, '영역 · 내 점수 · 만점 · 전국 평균 (전국 평균을 모르면 비워 두세요)'),
+        rowsBox,
+        h('div', { class: 'row mt-s' },
+          h('button', { class: 'btn small ghost', type: 'button', onclick: () => addRow({ max: 100 }) }, '+ 영역 추가'),
+          h('button', { class: 'btn small primary', type: 'button', onclick: async (e) => {
+            const areas = [...rowsBox.children].map((r) => { const v = [...r.querySelectorAll('input')].map((i) => i.value.trim()); return { name: v[0], score: v[1], max: v[2] || 100, nat: v[3] }; }).filter((a) => a.name && a.score !== '');
+            e.target.disabled = true;
+            try { await api('/api/ext-test', { student_id: R.student_id, id: t ? t.id : undefined, name: name.value, date: date.value, areas }); toast('저장했어요. 리포트에 그래프로 들어가요'); close(); onDone && onDone(); }
+            catch (err) { toast(err.message, true); e.target.disabled = false; }
+          } }, '저장')));
+    }
+    wrap.append(h('div', { class: 'note small' }, '전국 평균이 함께 나오는 시험(예: Achievement Test) 결과만 넣어 주세요. ', per.from ? `이 리포트 기간(${per.from.slice(5).replace('-', '/')} ~ ${per.to.slice(5).replace('-', '/')}) 안의 날짜로 넣어야 리포트에 보여요.` : ''));
+    for (const t of list) {
+      wrap.append(h('div', { class: 'row mt-s', style: { justifyContent: 'space-between' } },
+        h('span', null, h('b', null, t.name), ` · ${t.date.slice(5).replace('-', '/')} · `, t.areas.map((a) => `${a.name} ${a.score}`).join(', ')),
+        h('span', null,
+          h('button', { class: 'btn small', type: 'button', onclick: (e) => { e.target.closest('.row').after(form(t)); e.target.disabled = true; } }, '고치기'),
+          h('button', { class: 'btn small ghost', type: 'button', onclick: async () => {
+            if (!(await confirmBox('이 시험 결과를 지울까요?', `${t.name} (${t.date})`, '지우기', true))) return;
+            try { await api('/api/ext-test', { student_id: R.student_id, id: t.id, delete: true }); toast('지웠어요'); close(); onDone && onDone(); } catch (err) { toast(err.message, true); }
+          } }, '지우기'))));
+    }
+    wrap.append(form(null));
+    return wrap;
+  });
 }
