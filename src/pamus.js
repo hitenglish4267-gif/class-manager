@@ -5,6 +5,7 @@ import { kstNow, dateShort } from './util.js';
 import { PAMUS_SEED_V2 } from './pamus-seed2.js';
 import { PAMUS_SEED_V3 } from './pamus-seed3.js';
 import { PAMUS_SEED_V4 } from './pamus-seed4.js';
+import { HOLIC_V2 } from './pamus-holic2.js';
 import { PAMUS_SEED } from './pamus-seed.js';
 
 export const PAMUS_SCHEMA = [
@@ -278,6 +279,14 @@ export async function pamusOnce(env) {
   await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
   await holicGroups(env);
   await seedMore(env, 'pamus_seed_v4', PAMUS_SEED_V4, true);
+  // 원장님이 엑셀로 고친 영어홀릭 등급·문장 적용 (칩 이름으로 찾기)
+  if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_holic_v2'").first())) {
+    const stamp = kstNow().stamp;
+    const st = HOLIC_V2.map(([grp, grade, label, diag, remedy]) => env.DB.prepare("UPDATE pamus_chips SET part = ?, grade = ?, diagnosis = ?, remedy = ?, updated_at = ? WHERE domain = 'Writing' AND part LIKE '영어홀릭%' AND label = ?")
+      .bind(`영어홀릭 ${grp}`, grade.replace(/\s+/g, ''), diag, remedy, stamp, label));
+    for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_holic_v2', '1') ON CONFLICT(k) DO NOTHING").run();
+  }
   // 듣고 따라 말하기는 파닉스반까지 전 반 (원장님 2026-12-08)
   if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_apply_v1'").first())) {
     await env.DB.prepare("UPDATE pamus_chips SET apply = '전 반' WHERE domain = 'Speaking' AND part = '듣고 따라 말하기'").run();
