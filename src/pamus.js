@@ -2,6 +2,7 @@
 // 리포트 문장은 원장님이 만든 문장 은행의 문장을 그대로 써요 (AI가 사실을 지어내지 않게)
 import { all, first, run } from './db.js';
 import { kstNow, dateShort } from './util.js';
+import { PAMUS_SEED_V2 } from './pamus-seed2.js';
 import { PAMUS_SEED } from './pamus-seed.js';
 
 export const PAMUS_SCHEMA = [
@@ -179,6 +180,29 @@ export async function pamusOnce(env) {
       for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
     }
     await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_seed_v1', '1') ON CONFLICT(k) DO NOTHING").run();
+  }
+  // 문장 은행 추가분: 같은 영역 칩들 바로 뒤에 넣어요 (이미 있는 칩은 건너뜀)
+  const seeded2 = await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_seed_v2'").first();
+  if (!seeded2) {
+    await env.DB.prepare('UPDATE pamus_chips SET sort = sort * 100').run();
+    const rows = (await env.DB.prepare('SELECT domain, part, label, sort FROM pamus_chips').all()).results || [];
+    const have = new Set(rows.map((r) => `${r.domain}|${r.part || ''}|${r.label}`));
+    const lastOf = (domain, part) => { const same = rows.filter((r) => r.domain === domain && (r.part || '') === part); const dom = rows.filter((r) => r.domain === domain);
+      const pool = same.length ? same : dom.length ? dom : rows; return pool.reduce((m, r) => Math.max(m, r.sort || 0), 0); };
+    const stamp = kstNow().stamp;
+    const bump = new Map();
+    const stmts = [];
+    for (const r of PAMUS_SEED_V2) {
+      const [domain, part, grade, label, diag, remedy, apply] = r;
+      if (have.has(`${domain}|${part || ''}|${label}`)) continue;
+      const k = `${domain}|${part || ''}`;
+      const base = bump.has(k) ? bump.get(k) : lastOf(domain, part || '');
+      bump.set(k, base + 1);
+      stmts.push(env.DB.prepare('INSERT INTO pamus_chips (domain, part, grade, label, diagnosis, remedy, apply, home, active, sort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, \'\', 1, ?, ?)')
+        .bind(domain, part || '', grade, label, diag, remedy, apply, base + 1, stamp));
+    }
+    for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_seed_v2', '1') ON CONFLICT(k) DO NOTHING").run();
   }
   const renamed = await env.DB.prepare("SELECT v FROM settings WHERE k = 'test_names_v1'").first();
   if (!renamed) {
