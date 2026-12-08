@@ -654,7 +654,7 @@ async function saveSetting(env, body) {
     value = { on: value.on !== false, day: Math.min(6, Math.max(0, Number(value.day ?? 6))), gen: hm(value.gen, '07:00'), send: hm(value.send, '12:00'),
       auto: value.auto !== false, model: String(value.model || '@cf/google/gemma-4-26b-a4b-it').slice(0, 80), per_tick: Math.min(10, Math.max(1, Number(value.per_tick) || 3)),
       brand: String(value.brand || 'PAMUS ENGLISH').slice(0, 40), weeks: Number(value.weeks) === 1 ? 1 : 2,
-      anchor: /^\d{4}-\d{2}-\d{2}$/.test(String(value.anchor)) ? String(value.anchor) : '2026-11-21' };
+      anchor: /^\d{4}-\d{2}-\d{2}$/.test(String(value.anchor)) ? String(value.anchor) : '2026-12-12' };
   }
   if (body.key === 'kakao') {
     value = { pfId: String(value.pfId || '').trim(), style: value.style === 'cushion' ? 'cushion' : 'basic',

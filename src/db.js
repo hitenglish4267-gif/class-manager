@@ -121,6 +121,17 @@ async function approvalOnlyOnce(env) {
   await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('approval_only_v1', '1') ON CONFLICT(k) DO NOTHING").run();
 }
 
+// 한 번만: 2주 리포트 기준일을 12/12(토)로 — 11/28에 1주 리포트를 보냈으니 다음 2주는 11/30(월)~12/11(금) (2026-12-08 원장님 요청)
+async function anchorOnce(env) {
+  const done = await env.DB.prepare("SELECT v FROM settings WHERE k = 'growth_anchor_v2'").first();
+  if (done) return;
+  const row = await env.DB.prepare("SELECT v FROM settings WHERE k = 'growth'").first();
+  const v = row ? JSON.parse(row.v || '{}') : {};
+  v.anchor = '2026-12-12';
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('growth', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(v)).run();
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('growth_anchor_v2', '1') ON CONFLICT(k) DO NOTHING").run();
+}
+
 let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
@@ -130,6 +141,7 @@ export async function ensureSchema(env) {
   for (const sql of MIGRATIONS) { try { await env.DB.prepare(sql).run(); } catch { /* 이미 있음 */ } }
   try { await fixAttLateOnce(env); } catch (e) { console.error('fixAttLate', e); }
   try { await approvalOnlyOnce(env); } catch (e) { console.error('approvalOnly', e); }
+  try { await anchorOnce(env); } catch (e) { console.error('anchor', e); }
   try { const { pamusOnce } = await import('./pamus.js'); await pamusOnce(env); } catch (e) { console.error('pamus', e); }
   ready = true;
 }
