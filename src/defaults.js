@@ -397,5 +397,5 @@ export const DEFAULT_GROWTH = {
   per_tick: 3,       // 10분마다 AI로 쓰는 학생 수 (무료 사용량 아끼기)
   brand: 'PAMUS ENGLISH',
   weeks: 2,             // 1 = 매주, 2 = 2주마다
-  anchor: '2026-11-21', // 2주마다일 때 기준이 되는 발송 토요일
+  anchor: '2026-12-12', // 2주마다일 때 기준이 되는 발송 토요일
 };
