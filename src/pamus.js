@@ -278,6 +278,11 @@ export async function pamusOnce(env) {
   await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
   await holicGroups(env);
   await seedMore(env, 'pamus_seed_v4', PAMUS_SEED_V4, true);
+  // 듣고 따라 말하기는 파닉스반까지 전 반 (원장님 2026-12-08)
+  if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_apply_v1'").first())) {
+    await env.DB.prepare("UPDATE pamus_chips SET apply = '전 반' WHERE domain = 'Speaking' AND part = '듣고 따라 말하기'").run();
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_apply_v1', '1') ON CONFLICT(k) DO NOTHING").run();
+  }
   const renamed = await env.DB.prepare("SELECT v FROM settings WHERE k = 'test_names_v1'").first();
   if (!renamed) {
     const MAP = { Voca: 'Vocabulary', Weekly: 'Unit', Monthly: 'Final' };
