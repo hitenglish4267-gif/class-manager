@@ -689,7 +689,7 @@ function secPamus() {
       const save = () => outbox.put(key, '/api/admin/pamus-chip', { ...c }, 1000);
       const inp = (k, rows, ph) => { const el = h(rows > 1 ? 'textarea' : 'input', { class: 'input', rows: rows > 1 ? rows : undefined, value: c[k] || '', placeholder: ph, oninput: () => { c[k] = el.value; save(); } }); return el; };
       return h('div', { class: 'card card-pad mt-s', style: { opacity: c.active ? 1 : 0.55 } },
-        h('div', { class: 'row' }, inp('part', 1, '세부 항목 (없으면 비움)'), inp('grade', 1, '등급 A~D / 좋음·관리 필요'), inp('apply', 1, '적용 반'),
+        h('div', { class: 'row' }, inp('part', 1, '세부 항목 (없으면 비움)'), inp('grade', 1, '등급 A~D (여러 개면 B,C,D) / 좋음·관리 필요'), inp('apply', 1, '적용 반'),
           h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!c.active, onchange: (e) => { c.active = e.target.checked ? 1 : 0; save(); draw(); } }), '사용'),
           h('button', { class: 'icon-btn', 'aria-label': '칩 지우기', onclick: async () => {
             if (!(await confirmBox('이 칩을 지울까요?', `"${c.label}" — 이미 기록한 평가는 리포트에 그대로 남아요. 잠시 안 쓰려면 "사용"만 끄세요.`, '지우기', true))) return;

@@ -112,7 +112,7 @@ function areaRow(s, a) {
   const P = D.pamus;
   const map = P.grades[s.id] || (P.grades[s.id] = {});
   const v = map[a.key] || { grade: '', chips: [], memo: '' };
-  const chipsFor = (g) => P.chips.filter((c) => c.area === a.key && c.grade === g);
+  const chipsFor = (g) => P.chips.filter((c) => c.area === a.key && String(c.grade || '').split(/[,·/\s]+/).includes(g));
   const set = (nv) => { if (!nv.grade && !nv.memo) delete map[a.key]; else map[a.key] = nv; pamusSave(s); const nx = areaRow(s, a); out.replaceWith(nx); };
   const row = h('div', { class: 'pm-row' });
   const gradeBtns = a.grades.map((g) => h('button', { class: `pm-g ${GRADE_CLS[g] || ''}`, 'aria-pressed': String(v.grade === g), title: P.parentLabel[g] || g, onclick: () => {
