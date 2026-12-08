@@ -4,6 +4,7 @@ import { all, first, run } from './db.js';
 import { kstNow, dateShort } from './util.js';
 import { PAMUS_SEED_V2 } from './pamus-seed2.js';
 import { PAMUS_SEED_V3 } from './pamus-seed3.js';
+import { PAMUS_SEED_V4 } from './pamus-seed4.js';
 import { PAMUS_SEED } from './pamus-seed.js';
 
 export const PAMUS_SCHEMA = [
@@ -276,6 +277,7 @@ export async function pamusOnce(env) {
   await seedMore(env, 'pamus_seed_v2', PAMUS_SEED_V2, true);
   await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
   await holicGroups(env);
+  await seedMore(env, 'pamus_seed_v4', PAMUS_SEED_V4, true);
   const renamed = await env.DB.prepare("SELECT v FROM settings WHERE k = 'test_names_v1'").first();
   if (!renamed) {
     const MAP = { Voca: 'Vocabulary', Weekly: 'Unit', Monthly: 'Final' };
