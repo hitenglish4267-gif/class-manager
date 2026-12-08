@@ -195,6 +195,69 @@ async function seedMore(env, key, seed, spread) {
 /** 칩 등급이 "B,C,D"처럼 여러 개면 그중 하나와 맞으면 돼요 */
 export const gradeHas = (cg, g) => String(cg || '').split(/[,·/\s]+/).includes(g);
 
+/** 영어홀릭 문장 전환 칩을 5묶음으로 나누고, 묶음 안에서 B·C·D 등급을 나눠요 (원장님 요청 2026-12-08) */
+const HOLIC_OLD = '영어홀릭 문장 전환';
+const HOLIC = [
+  ['영어홀릭 ① 철자', {
+    A: ['철자를 정확히 씀|영작 문장 속 단어의 철자를 정확하게 씁니다.|더 긴 문장에서도 철자 정확성을 유지하도록 하고 있습니다.'],
+    B: ['비슷한 철자 혼동', '글자 순서 바뀜', '철자 일부 누락', '불필요한 글자 추가'],
+    C: ['발음대로만 씀', '단수·복수 형태 혼동'],
+    D: ['단어 철자 기억 불안정'] }],
+  ['영어홀릭 ② 동사·문법', {
+    A: ['배운 문법을 영작에 적용'],
+    B: ['동사 형태 선택 실수', '주어·동사 수일치', '조동사 뒤 동사 형태', '문법 규칙 중복 적용'],
+    C: ['시제 적용 혼동', '부정문 형태 실수', '의문문 어순 혼동'],
+    D: ['배운 문법 적용 어려움', 'be동사·일반동사 혼동'] }],
+  ['영어홀릭 ③ 어순', {
+    A: ['어순이 정확함|영어 어순에 맞게 주어·동사·목적어를 바르게 놓아 문장을 만듭니다.|꾸며 주는 말이 붙은 긴 문장으로 넓혀 가고 있습니다.'],
+    B: ['수식어 위치 혼동', '목적어 위치 혼동'],
+    C: ['한국어 어순으로 작성', '동사 위치 혼동', '문장 구성 요소 누락'],
+    D: ['주어 위치 혼동', '단어 나열식 영작'] }],
+  ['영어홀릭 ④ 관사·전치사', {
+    A: ['관사·전치사까지 정확|관사, 전치사, 대명사 같은 작은 단어까지 정확하게 씁니다.|틀리기 쉬운 표현까지 스스로 점검하도록 하고 있습니다.'],
+    B: ['관사 사용 누락', '관사 선택 혼동', '부사 위치 혼동', '소유격 표현 실수'],
+    C: ['전치사 선택 실수', '접속사 연결 어려움'],
+    D: ['대명사 선택 혼동'] }],
+  ['영어홀릭 ⑤ 뜻 옮기기·습관', {
+    A: ['한글 문장을 정확히 영작', '스스로 검토하고 고침'],
+    B: ['문장 조건 일부 누락', '완성 후 검토 부족', '같은 오류 반복', '문장 전체 의미 전달 부족'],
+    C: ['직역하는 경향', '필요한 표현 떠올리기 어려움', '예문 의존도가 높음', '첨삭 후 재작성 필요', '제한 시간 내 영작 어려움'],
+    D: ['한글 문장 의미 파악 어려움', '핵심 동사 선택 어려움', '힌트가 있어야 영작', '첫 단어 시작 어려움'] }],
+];
+async function holicGroups(env) {
+  const done = await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_holic_v1'").first();
+  if (done) return;
+  const old = (await env.DB.prepare("SELECT * FROM pamus_chips WHERE domain = 'Writing' AND part = ?").bind(HOLIC_OLD).all()).results || [];
+  const byLabel = new Map(old.map((c) => [c.label, c]));
+  const stamp = kstNow().stamp;
+  const stmts = [];
+  let n = 0;
+  for (const [part, grades] of HOLIC) {
+    for (const g of ['A', 'B', 'C', 'D']) {
+      for (const item of grades[g] || []) {
+        const [label, diag, remedy] = item.split('|');
+        n++;
+        const c = byLabel.get(label);
+        if (c) stmts.push(env.DB.prepare('UPDATE pamus_chips SET part = ?, grade = ?, updated_at = ? WHERE id = ?').bind(part, g, stamp, c.id));
+        else if (diag) stmts.push(env.DB.prepare("INSERT INTO pamus_chips (domain, part, grade, label, diagnosis, remedy, apply, home, active, sort, updated_at) VALUES ('Writing', ?, ?, ?, ?, ?, '파닉스 제외 전 반', '', 1, ?, ?)")
+          .bind(part, g, label, diag, remedy, (old[0] ? old[0].sort : 0) + n, stamp));
+      }
+    }
+  }
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  // 칩 순서 정리: 영역 → 세부 항목 → 원래 순서 (묶음이 화면에서 차례로 나오게)
+  const all2 = (await env.DB.prepare('SELECT id, domain, part, sort FROM pamus_chips ORDER BY sort, id').all()).results || [];
+  const dFirst = new Map(), aFirst = new Map();
+  all2.forEach((c, i) => { if (!dFirst.has(c.domain)) dFirst.set(c.domain, i); const k = `${c.domain}|${c.part || ''}`; if (!aFirst.has(k)) aFirst.set(k, i); });
+  const holicIdx = (p) => HOLIC.findIndex(([x]) => x === p);
+  const ordered = all2.map((c, i) => ({ c, i })).sort((a, b) => (dFirst.get(a.c.domain) - dFirst.get(b.c.domain))
+    || ((holicIdx(a.c.part) >= 0 && holicIdx(b.c.part) >= 0) ? holicIdx(a.c.part) - holicIdx(b.c.part) : aFirst.get(`${a.c.domain}|${a.c.part || ''}`) - aFirst.get(`${b.c.domain}|${b.c.part || ''}`))
+    || a.i - b.i);
+  const up = ordered.map(({ c }, k) => env.DB.prepare('UPDATE pamus_chips SET sort = ? WHERE id = ?').bind((k + 1) * 10, c.id));
+  for (let i = 0; i < up.length; i += 50) await env.DB.batch(up.slice(i, i + 50));
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_holic_v1', '1') ON CONFLICT(k) DO NOTHING").run();
+}
+
 /** 처음 한 번: 테이블 + 문장 은행 넣기, 시험 이름 Vocabulary·Unit·Final + 재시험 70% */
 export async function pamusOnce(env) {
   for (const sql of PAMUS_SCHEMA) await env.DB.prepare(sql).run();
@@ -212,6 +275,7 @@ export async function pamusOnce(env) {
   }
   await seedMore(env, 'pamus_seed_v2', PAMUS_SEED_V2, true);
   await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
+  await holicGroups(env);
   const renamed = await env.DB.prepare("SELECT v FROM settings WHERE k = 'test_names_v1'").first();
   if (!renamed) {
     const MAP = { Voca: 'Vocabulary', Weekly: 'Unit', Monthly: 'Final' };
