@@ -579,7 +579,7 @@ export function briefFor(f) {
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
   if (f.prev_lines?.length) add(`지난 리포트 표현 (같은 문장·같은 시작을 피하고 새롭게 표현): ${f.prev_lines.join(' / ')}`);
-  add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부만 씁니다.');
+  add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부, 아이가 공부한 교재·유인물을 가져오면 펼쳐 보고 노력을 칭찬해 주기만 씁니다. 숙제와 단어는 꼭 관심 가지고 챙겨 달라는 부탁을 반드시 넣습니다.');
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
   if (f.prev_notes?.extra_need?.length) add(`${prevWord(w)} 보강이 필요했던 내용: ${f.prev_notes.extra_need.join(' / ')} (보강 후 나아졌는지 비교)`);
   return L.join('\n');

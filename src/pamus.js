@@ -27,16 +27,19 @@ export function homeOf(facts, ps) {
   if (ps && ps.home && ps.home.length) return ps.home;
   const hw = facts.homework || {};
   const seed = seedOf(facts.student) + periodIdx(facts.period && facts.period.from);
-  const cats = [];
-  if (hw.rate != null && hw.rate < 100) cats.push('hw');
-  if ((facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험')) cats.push('voca');
-  for (const c of ['read', 'grit', 'hw']) if (!cats.includes(c)) cats.push(c);
-  return cats.slice(0, 2).map((c, i) => { const L = policyFor(facts.age)[c]; return L[(seed + i * 3) % L.length]; });
+  const vocaWeak = (facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험');
+  return pickHome(facts.age, seed, { hwCare: hw.rate != null && hw.rate < 100, vocaWeak, weak: false });
 }
 /** 가정 부탁 (원장님 방침): 집에서는 배운 내용 떠올리기·학습 내용 점검을 시키지 않아요.
  *  숙제 점검 · 단어 암기 수시 확인 · 우리말 독서와 질문하는 습관 · 끝까지 포기하지 않는 마음공부 */
 /** 초등 고학년(5~6)·중등반: 어린아이용 부탁 없이, 스스로 관리하는 힘·생각하는 힘·버티는 힘 */
 export const HOME_POLICY_UPPER = {
+  core: ['단어 암기와 숙제는 학년이 올라갈수록 더 중요한 기본기예요. 숙제를 끝냈는지, 단어를 외웠는지는 꼭 관심 가지고 확인해 주세요.',
+    '숙제와 단어 암기만큼은 빠뜨리지 않도록 꾸준히 관심을 가져 주세요. 매일의 기본기가 쌓여야 독해와 문법도 단단해진답니다.',
+    '스스로 하게 맡기시되, 숙제 완료와 단어 암기는 가끔이라도 꼭 확인해 주세요. 확인받는 경험이 꾸준함을 지켜 주지요.'],
+  praise: ['학원에서 공부한 교재나 유인물을 가끔 함께 펼쳐 보시고, 해낸 분량과 노력을 알아봐 주세요. 인정받은 노력이 공부를 이어 가는 힘이 된답니다.',
+    '아이가 가져온 교재와 프린트를 한 번씩 봐 주세요. 첨삭받은 부분까지 꼼꼼히 정리한 날에는 그 성실함을 꼭 칭찬해 주세요.',
+    '공부한 책과 유인물을 보며 "요즘 이런 것까지 하는구나" 하고 관심을 보여 주세요. 내용 점검보다 노력을 알아주는 한마디가 더 큰 힘이 되지요.'],
   hw: ['숙제는 스스로 시간을 정해 끝내도록 맡겨 주시고, 다 했는지만 가볍게 확인해 주세요. 스스로 관리하는 힘이 앞으로의 공부를 지탱한답니다.',
     '학원 숙제를 언제 할지 아이가 직접 계획해 보게 해 주세요. 계획을 지켜 낸 경험이 자기주도 습관을 만들지요.',
     '숙제를 미루는 날이 생기면 꾸중보다 "언제 할 계획이야?" 하고 물어봐 주세요. 스스로 정하게 하는 것이 오래 가는 방법이랍니다.',
@@ -57,8 +60,27 @@ export const HOME_POLICY_UPPER = {
     '실수했을 때는 "다음엔 어떻게 해 볼까?" 하고 함께 방법을 찾아 주세요. 실수를 배움으로 바꾸는 힘이 아이를 크게 자라게 하지요.',
     '공부량이 늘면서 부담을 느낄 수 있는 시기예요. 결과보다 꾸준함을 응원해 주시면 끝까지 해내는 힘이 생긴답니다.'],
 };
+/** 가정 부탁 고르기: ① 숙제·단어는 꼭 (부족한 쪽을 콕 집어서) ② 공부한 교재·유인물 보고 칭찬 ③ 우리말 독서·질문 또는 끝까지 해내는 마음 */
+function pickHome(age, seed, { hwCare, vocaWeak, weak }) {
+  const P = policyFor(age);
+  const cats = [];
+  if (hwCare) cats.push('hw');
+  if (vocaWeak) cats.push('voca');
+  if (!cats.length) cats.push('core');
+  cats.push('praise');
+  cats.push(weak ? 'grit' : (seed % 2 ? 'read' : 'grit'));
+  return cats.map((c, i) => { const L = P[c]; return L[(seed + i * 3) % L.length]; });
+}
 const policyFor = (age) => (age === 'high' || age === 'middle' ? HOME_POLICY_UPPER : HOME_POLICY);
 export const HOME_POLICY = {
+  core: ['단어 암기와 숙제는 영어 실력의 기본이에요. 매일 숙제를 다 했는지, 단어는 외웠는지 꼭 관심 가지고 챙겨 주세요.',
+    '하루 한 번, 숙제를 다 했는지와 단어를 외웠는지 함께 확인해 주세요. 엄마의 관심이 꾸준한 습관을 만든답니다.',
+    '숙제와 단어 암기는 빠뜨리지 않도록 꼭 챙겨 주세요. 매일 조금씩 해내는 습관이 쌓이면 실력은 저절로 따라오지요.',
+    '단어 몇 개 물어봐 주기, 숙제 다 했는지 봐 주기, 이 두 가지만 꾸준히 해 주셔도 정말 큰 힘이 된답니다.'],
+  praise: ['아이가 학원에서 공부한 교재나 유인물을 가져오면 한 번 펼쳐 보시고 "이만큼이나 했구나" 하고 칭찬해 주세요. 애쓴 흔적을 알아봐 주면 더 신나게 공부한답니다.',
+    '가방 속 교재와 유인물을 가끔 함께 봐 주세요. 빨간펜으로 고친 부분까지 끝까지 해낸 걸 칭찬해 주시면 아이가 무척 뿌듯해한답니다.',
+    '학원에서 받아 온 유인물이나 공부한 책을 보여 주면 꼭 칭찬해 주세요. 엄마가 알아봐 주는 순간이 다음 공부의 힘이 되지요.',
+    '오늘 공부한 교재를 꺼내 보여 달라고 해 주세요. 내용을 묻기보다 "열심히 했네" 한마디면 충분하답니다.'],
   hw: ['숙제를 다 했는지, 빠진 것은 없는지 매일 한 번만 점검해 주세요. 숙제를 해 오는 습관이 영어 실력의 바탕이랍니다.',
     '숙제는 매일 정해진 시간에 책상에 앉아 하도록 챙겨 주세요. 꾸준한 습관이 실력보다 먼저랍니다.',
     '학원 가방을 싸기 전에 숙제를 다 챙겼는지 한 번만 함께 봐 주세요. 작은 확인이 성실한 습관을 만들지요.',
@@ -351,9 +373,7 @@ export function pamusSections(p, c) {
   const hwCare = (p.hwRate != null && p.hwRate < 100) || p.attitude.some((a) => a.key.endsWith('과제 수행') && a.care > 0);
   const vocaWeak = !!p.vocaRetest || p.skills.some((s) => s.domain === 'Vocabulary' && (s.grade === 'C' || s.grade === 'D'));
   const weak = ranked.some((s) => s.grade === 'C' || s.grade === 'D') || careAtt.length > 0;
-  const cats = [];
-  for (const [on, c] of [[hwCare, 'hw'], [vocaWeak, 'voca'], [weak, 'grit'], [true, 'read'], [true, 'grit'], [true, 'hw']]) if (on && !cats.includes(c)) cats.push(c);
-  const home = cats.slice(0, 2).map((c, i) => { const L = policyFor(p.age)[c]; return L[(seed + i * 3) % L.length]; });
+  const home = pickHome(p.age, seed, { hwCare, vocaWeak, weak });
   return { diag, look, remedy, home };
 }
 
