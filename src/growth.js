@@ -539,7 +539,7 @@ export function briefFor(f) {
     add('시험:');
     for (const t of f.tests) add(`- ${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`);
     for (const k of f.test_kinds || []) add(`- ${k.kind} 평균 ${k.avg ?? '-'}%${k.prevAvg != null ? ` (${prevWord(w)} ${k.prevAvg}%, 변화 ${k.change >= 0 ? '+' : ''}${k.change}%p)` : ''}${k.retests ? `, 재시험 ${k.retests}회` : ''}`);
-    if ((f.test_kinds || []).some((k) => k.change != null && k.change < 0)) add(`(점수가 지난 기간보다 낮아진 시험이 있어요. 학부모 글에서 '떨어졌다·하락' 같은 말이나 숫자 차이는 쓰지 말고, 지금 점수와 앞으로의 계획 위주로 부드럽게 써 주세요.${(f.new_books || []).length ? ` 이번 기간에 새 교재(${f.new_books.join(', ')})를 시작해 처음 배우는 내용이 많았다는 점을 자연스럽게 알려 주세요.` : ''})`);
+    if ((f.test_kinds || []).some((k) => k.change != null && k.change < 0)) add(`(점수가 지난 기간보다 낮아진 시험이 있어요. 학부모 글에서 '떨어졌다·하락' 같은 말은 쓰지 말고, 조금 낮아진 것은 그날 컨디션이나 새 학습 방식에 적응하는 과정 정도로 가볍게, 크게(10점 이상) 낮아진 것은 숫자 차이 없이 지금 점수와 앞으로의 계획 위주로 부드럽게 써 주세요.${(f.new_books || []).length ? ` 이번 기간에 새 교재(${f.new_books.join(', ')})를 시작해 처음 배우는 내용이 많았다는 점을 자연스럽게 알려 주세요.` : ''})`);
   }
   for (const r of f.retests || []) add(`- 재시험 기록 ${dateShort(r.date)}: ${r.text}`);
   const hw = f.homework || {};
@@ -1018,14 +1018,15 @@ export function scoreCard(facts) {
   const kinds = (facts.test_kinds || []).filter((k) => k.avg != null);
   if (!kinds.length) return '';
   const L = labelsOf(facts.period);
-  // 오른 시험만 지난달과 나란히 보여줘요. 내려갔거나 같으면 이번 달 점수만 (새 교재·어려운 단원 때문일 수 있어서)
-  const rose = (k) => k.prevAvg != null && k.change != null && k.change > 0;
+  // 지난달과 나란히 보여줘요. 단, 10점 이상 크게 내려간 시험은 이번 달 점수만 (새 교재·어려운 단원 때문일 수 있어서 — 원장님 기준)
+  const BIG = 10;
+  const rose = (k) => k.prevAvg != null && k.change != null && k.change > -BIG;
   const up = (v) => `<b class="up">▲ ${v}점</b>`;
-  const totUp = facts.test_avg != null && facts.prev_test_avg != null && facts.test_avg > facts.prev_test_avg;
+  const tch = facts.test_avg != null && facts.prev_test_avg != null ? facts.test_avg - facts.prev_test_avg : null;
   const total = facts.test_avg != null ? `<div class="sc-top"><div><div class="sc-lb">${L.cur} 시험 평균</div><div class="sc-big">${facts.test_avg}<small>점</small></div></div>
-    ${totUp ? `<div class="sc-prev">${L.prev} ${facts.prev_test_avg}점<br>${up(facts.test_avg - facts.prev_test_avg)} 올랐어요</div>` : ''}</div>` : '';
+    ${tch != null && tch > -BIG ? `<div class="sc-prev">${L.prev} ${facts.prev_test_avg}점${tch > 0 ? `<br>${up(tch)} 올랐어요` : tch === 0 ? '<br>꾸준히 유지했어요' : ''}</div>` : ''}</div>` : '';
   const row = (label, v, faded) => `<div class="bar"><span class="bl">${label}</span><span class="bt"><span class="bf" style="width:${Math.max(2, v)}%;background:${SERIES[0]};opacity:${faded ? 0.35 : 1}"></span></span><span class="bv">${v}점</span></div>`;
-  const rows = kinds.map((k) => `<div class="sc-k"><div class="sc-kn">${esc(k.kind)}${k.count ? ` <small>${k.count}회</small>` : ''} ${rose(k) ? up(k.change) : ''}</div>
+  const rows = kinds.map((k) => `<div class="sc-k"><div class="sc-kn">${esc(k.kind)}${k.count ? ` <small>${k.count}회</small>` : ''} ${k.change > 0 ? up(k.change) : ''}</div>
     ${rose(k) ? row(L.prev, k.prevAvg, true) : ''}${row(L.cur, k.avg, false)}</div>`).join('');
   const dropped = kinds.some((k) => k.change != null && k.change < 0);
   const nb = facts.new_books || [];
@@ -1128,7 +1129,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const body = [
     sec('학생 이름 및 학습 기간', head),
     sec(`${labelsOf(W).cur} 학습 진도`, prog + p(c.concepts)),
-    sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + (card && (tk.some((k) => k.change != null && k.change < 0)) ? '' : testChart(facts.test_series, W)) + tests : ''),
+    sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + (card && (tk.some((k) => k.change != null && k.change <= -10)) ? '' : testChart(facts.test_series, W)) + tests : ''),
     sec('전국 평균과 함께 보는 시험 결과', extTestHtml(opts.ext)),
     sec('학습 성취도', ach),
     ps && ps.diag.length ? sec('영역별 진단', pamusDiagHtml(ps), 'skills-sec') : sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
