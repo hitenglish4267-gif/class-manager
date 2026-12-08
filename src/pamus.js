@@ -287,6 +287,11 @@ export async function pamusOnce(env) {
     for (let i = 0; i < st.length; i += 50) await env.DB.batch(st.slice(i, i + 50));
     await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_holic_v2', '1') ON CONFLICT(k) DO NOTHING").run();
   }
+  // 보고 읽기도 파닉스반(사운드닥터 3권부터)까지 (원장님 2026-12-08)
+  if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_apply_v2'").first())) {
+    await env.DB.prepare("UPDATE pamus_chips SET apply = '전 반' WHERE domain = 'Speaking' AND part = '보고 읽기'").run();
+    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_apply_v2', '1') ON CONFLICT(k) DO NOTHING").run();
+  }
   // 듣고 따라 말하기는 파닉스반까지 전 반 (원장님 2026-12-08)
   if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_apply_v1'").first())) {
     await env.DB.prepare("UPDATE pamus_chips SET apply = '전 반' WHERE domain = 'Speaking' AND part = '듣고 따라 말하기'").run();
