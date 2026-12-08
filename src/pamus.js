@@ -3,6 +3,7 @@
 import { all, first, run } from './db.js';
 import { kstNow, dateShort } from './util.js';
 import { PAMUS_SEED_V2 } from './pamus-seed2.js';
+import { PAMUS_SEED_V3 } from './pamus-seed3.js';
 import { PAMUS_SEED } from './pamus-seed.js';
 
 export const PAMUS_SCHEMA = [
@@ -166,6 +167,34 @@ export function applies(apply, track) {
 export const areaKey = (c) => (c.part ? `${c.domain}|${c.part}` : c.domain);
 export const areaLabel = (key) => String(key).replace('|', ' · ');
 
+/** 문장 은행 추가분: 같은 영역 칩들 바로 뒤에 넣어요 (이미 있는 칩은 건너뜀, 한 번만) */
+async function seedMore(env, key, seed, spread) {
+  const done = await env.DB.prepare('SELECT v FROM settings WHERE k = ?').bind(key).first();
+  if (done) return;
+  if (spread) await env.DB.prepare('UPDATE pamus_chips SET sort = sort * 100').run();
+  const rows = (await env.DB.prepare('SELECT domain, part, label, sort FROM pamus_chips').all()).results || [];
+  const have = new Set(rows.map((r) => `${r.domain}|${r.part || ''}|${r.label}`));
+  const lastOf = (domain, part) => { const same = rows.filter((r) => r.domain === domain && (r.part || '') === part); const dom = rows.filter((r) => r.domain === domain);
+    const pool = same.length ? same : dom.length ? dom : rows; return pool.reduce((m, r) => Math.max(m, r.sort || 0), 0); };
+  const stamp = kstNow().stamp;
+  const bump = new Map();
+  const stmts = [];
+  for (const r of seed) {
+    const [domain, part, grade, label, diag, remedy, apply] = r;
+    if (have.has(`${domain}|${part || ''}|${label}`)) continue;
+    const k = `${domain}|${part || ''}`;
+    const base = bump.has(k) ? bump.get(k) : lastOf(domain, part || '');
+    bump.set(k, base + 1);
+    rows.push({ domain, part: part || '', label, sort: base + 1 });
+    stmts.push(env.DB.prepare("INSERT INTO pamus_chips (domain, part, grade, label, diagnosis, remedy, apply, home, active, sort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '', 1, ?, ?)")
+      .bind(domain, part || '', grade, label, diag, remedy, apply, base + 1, stamp));
+  }
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+  await env.DB.prepare('INSERT INTO settings (k, v) VALUES (?, ?) ON CONFLICT(k) DO NOTHING').bind(key, '1').run();
+}
+/** 칩 등급이 "B,C,D"처럼 여러 개면 그중 하나와 맞으면 돼요 */
+export const gradeHas = (cg, g) => String(cg || '').split(/[,·/\s]+/).includes(g);
+
 /** 처음 한 번: 테이블 + 문장 은행 넣기, 시험 이름 Vocabulary·Unit·Final + 재시험 70% */
 export async function pamusOnce(env) {
   for (const sql of PAMUS_SCHEMA) await env.DB.prepare(sql).run();
@@ -181,29 +210,8 @@ export async function pamusOnce(env) {
     }
     await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_seed_v1', '1') ON CONFLICT(k) DO NOTHING").run();
   }
-  // 문장 은행 추가분: 같은 영역 칩들 바로 뒤에 넣어요 (이미 있는 칩은 건너뜀)
-  const seeded2 = await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_seed_v2'").first();
-  if (!seeded2) {
-    await env.DB.prepare('UPDATE pamus_chips SET sort = sort * 100').run();
-    const rows = (await env.DB.prepare('SELECT domain, part, label, sort FROM pamus_chips').all()).results || [];
-    const have = new Set(rows.map((r) => `${r.domain}|${r.part || ''}|${r.label}`));
-    const lastOf = (domain, part) => { const same = rows.filter((r) => r.domain === domain && (r.part || '') === part); const dom = rows.filter((r) => r.domain === domain);
-      const pool = same.length ? same : dom.length ? dom : rows; return pool.reduce((m, r) => Math.max(m, r.sort || 0), 0); };
-    const stamp = kstNow().stamp;
-    const bump = new Map();
-    const stmts = [];
-    for (const r of PAMUS_SEED_V2) {
-      const [domain, part, grade, label, diag, remedy, apply] = r;
-      if (have.has(`${domain}|${part || ''}|${label}`)) continue;
-      const k = `${domain}|${part || ''}`;
-      const base = bump.has(k) ? bump.get(k) : lastOf(domain, part || '');
-      bump.set(k, base + 1);
-      stmts.push(env.DB.prepare('INSERT INTO pamus_chips (domain, part, grade, label, diagnosis, remedy, apply, home, active, sort, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, \'\', 1, ?, ?)')
-        .bind(domain, part || '', grade, label, diag, remedy, apply, base + 1, stamp));
-    }
-    for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
-    await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('pamus_seed_v2', '1') ON CONFLICT(k) DO NOTHING").run();
-  }
+  await seedMore(env, 'pamus_seed_v2', PAMUS_SEED_V2, true);
+  await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
   const renamed = await env.DB.prepare("SELECT v FROM settings WHERE k = 'test_names_v1'").first();
   if (!renamed) {
     const MAP = { Voca: 'Vocabulary', Weekly: 'Unit', Monthly: 'Final' };
@@ -371,7 +379,7 @@ export function pamusSections(p, c) {
   const uniq = (arr) => [...new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))];
   const diag = p.skills.map((s) => ({
     label: s.label, grade: s.grade, parent: s.parent, up: s.up, prev: s.prev,
-    bank: uniq([...s.chips.filter((c) => c.grade === s.grade).map((c) => c.diagnosis), ...s.chips.filter((c) => c.grade !== s.grade).map((c) => c.diagnosis)]).join(' '),
+    bank: uniq([...s.chips.filter((c) => gradeHas(c.grade, s.grade)).map((c) => c.diagnosis), ...s.chips.filter((c) => !gradeHas(c.grade, s.grade)).map((c) => c.diagnosis)]).join(' '),
     text: '',
     memo: uniq(s.memos.map((m) => m.text.replace(/[.\s]+$/, ''))).join(' / '),
   }));
@@ -387,9 +395,9 @@ export function pamusSections(p, c) {
   const order = { D: 0, C: 1, B: 2, A: 4 };
   const ranked = [...p.skills].sort((a, b) => (order[a.grade] ?? 3) - (order[b.grade] ?? 3));
   const remedy = uniq([
-    ...ranked.filter((s) => s.grade !== 'A').flatMap((s) => s.chips.filter((c) => c.grade === s.grade).map((c) => c.remedy)),
+    ...ranked.filter((s) => s.grade !== 'A').flatMap((s) => s.chips.filter((c) => gradeHas(c.grade, s.grade)).map((c) => c.remedy)),
     ...careAtt.flatMap((a) => a.chips.filter((c) => c.grade === '관리 필요').map((c) => c.remedy)),
-    ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => c.grade === 'A').map((c) => c.remedy)),
+    ...ranked.filter((s) => s.grade === 'A').flatMap((s) => s.chips.filter((c) => gradeHas(c.grade, 'A')).map((c) => c.remedy)),
   ]).slice(0, 6);
   const rr = ((c && c.pamus_remedy) || []).filter(okLine);
   if (remedy.length && rr.length >= remedy.length) remedy.splice(0, remedy.length, ...rr.slice(0, remedy.length));
