@@ -972,6 +972,8 @@ export function refineContent(c, f) {
   return out;
 }
 
+/** 리포트에 보이는 가정 부탁 (직접 수정 화면에 미리 채워 두기용) */
+export function homeShown(facts, c) { return homeOf(facts, psHaeyo(pamusSections(facts.pamus, c))); }
 export function contentOf(r) {
   try { if (r.edited) return cleanContent(JSON.parse(r.edited)); } catch { /* */ }
   try { if (r.ai) { const f = JSON.parse(r.facts || 'null'); return refineContent(cleanContent(JSON.parse(r.ai)), f); } } catch { /* */ }
@@ -1026,7 +1028,7 @@ export function growthVars(settings, baseUrl, r, facts) {
 }
 
 // ───────── 텍스트 (카카오톡 복사용) ─────────
-export function reportText(settings, facts, c, plan, ext) {
+export function reportText(settings, facts, c, plan, ext, own = false) {
   const L = [];
   const sec = (t, body) => { const b = Array.isArray(body) ? body.filter(Boolean).map((x) => `- ${x}`).join('\n') : String(body || '').trim(); if (b) L.push(`■ ${t}\n${b}`); };
   const W = facts.period || 1;
@@ -1047,7 +1049,7 @@ export function reportText(settings, facts, c, plan, ext) {
   sec('학원에서 추가로 지도할 부분', c.academy_plan);
   sec(`${labelsOf(W).next} 학습 목표`, c.goals);
   sec(`${labelsOf(W).next} 학습 예정`, [...planText(plan), c.next_week].filter(Boolean));
-  sec('가정에서 도와주시면 좋은 부분', homeOf(facts, ps));
+  sec('가정에서 도와주시면 좋은 부분', own && c.home_tips.length ? c.home_tips : homeOf(facts, ps));
   sec('상담 때 함께 이야기 나눌 부분', c.consult_points);
   sec('선생님 한마디', [c.teacher_comment, c.director_note].filter(Boolean).join('\n'));
   sec('학습 결과물', (facts.works || []).map((w) => `${dateShort(w.date)} ${w.type}: ${w.comment}`));
@@ -1292,7 +1294,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
     sec('학원에서 추가로 지도할 부분', remedyHtml + academy2, 'lilac'),
     sec(`${labelsOf(W).next} 학습 목표`, goalsHtml(c.goals), 'sky'),
     sec(`${labelsOf(W).next} 학습 예정 내용`, planHtml(opts.plan, labelsOf(W)) + (p(c.next_week) || p(facts.next_plan ? `다음에는 ${facts.next_plan}을(를) 학습할 예정이에요.` : ''))),
-    sec('가정에서 함께 도와주시면 좋은 부분', ul(homeOf(facts, ps))),
+    sec('가정에서 함께 도와주시면 좋은 부분', ul(r && r.edited && c.home_tips.length ? c.home_tips : homeOf(facts, ps))),
     sec('상담 때 함께 이야기 나눌 부분', ul(c.consult_points), 'lilac'),
     sec('선생님 한마디', p([c.teacher_comment, c.director_note].filter(Boolean).join('\n')), 'note-sec'),
     sec('학습 결과물 및 활동 사진', works + photos),
