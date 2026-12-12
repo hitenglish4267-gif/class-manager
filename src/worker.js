@@ -134,7 +134,7 @@ export async function runSchedule(env, nowMs = Date.now()) {
   const isGrowthDay = g.on && now.dow === Number(g.day) && periodFor(settings, now.date).ref === now.date;
   // 리포트 날 전날 밤(기본 금 22:00)부터 미리 만들고 써서, 토요일 아침 7시엔 다 쓰여 있게 (원장님 요청 2026-12-12)
   const tomorrow = addDays(now.date, 1);
-  const isEve = g.on && dowOf(tomorrow) === Number(g.day) && periodFor(settings, tomorrow).ref === tomorrow && mins >= hmToMin(g.pre || '22:00');
+  const isEve = g.on && !!g.pre && dowOf(tomorrow) === Number(g.day) && periodFor(settings, tomorrow).ref === tomorrow && mins >= hmToMin(g.pre || '22:00');
   const genRef = isEve ? tomorrow : isGrowthDay ? now.date : null;
   // 20명씩 한 묶음을 10분마다 하나씩 (한 번에 다 하면 서버 한도에 걸려요). 실패하면 다음 10분에 다시
   if (genRef) {
