@@ -33,6 +33,8 @@ export function haeyo(text) {
   // ~ㅂ니다: 받침 ㅂ(17)을 빼고 줄임
   t = t.replace(/([가-힣])니다/g, (m, ch) => {
     const p = parts(ch); if (!p || p.t !== 17) return m;
+    // ~답니다/~랍니다는 그대로 둠 (된답니다 → 된다요 처럼 어색해짐)
+    if (ch === '답' || ch === '랍') return m;
     // ㄹ 탈락 동사 (만듭니다 → 만들어요, 압니다 → 알아요)
     const L = { 듭: '들어요', 압: '알아요', 놉: '놀아요', 삽: '살아요', 엽: '열어요', 붑: '불어요' };
     if (L[ch]) return L[ch];
