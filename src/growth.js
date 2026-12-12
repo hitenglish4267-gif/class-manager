@@ -651,9 +651,9 @@ export function cleanContent(o) {
   return out;
 }
 
-async function runModel(env, model, messages) {
-  // AI가 너무 오래 걸리면(40초) 포기하고 다음에 다시 → 두 번째엔 기록만으로 정리
-  const r = await Promise.race([env.AI.run(model, { messages, max_tokens: 3000, temperature: 0.4 }), new Promise((_, no) => setTimeout(() => no(new Error('AI 응답이 너무 늦어요')), 40000))]);
+async function runModel(env, model, messages, ms = 30000) {
+  // AI가 너무 오래 걸리면 포기 → 다른 모델 → 그래도 안 되면 기록만으로 정리
+  const r = await Promise.race([env.AI.run(model, { messages, max_tokens: 2000, temperature: 0.4 }), new Promise((_, no) => setTimeout(() => no(new Error('AI 응답이 너무 늦어요')), ms))]);
   const text = typeof r === 'string' ? r : r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response;
   return cleanContent(parseJson(text));
 }
@@ -664,14 +664,16 @@ async function aiWrite(env, settings, facts) {
   const models = [g.model, ...FALLBACK_MODELS.filter((m) => m !== g.model)];
   const brief = briefFor(facts);
   let lastErr = null;
-  for (const model of models) {
+  const t0 = Date.now();
+  for (const model of models.slice(0, 2)) {
+    if (Date.now() - t0 > 45000) break; // 한 학생에 45초 넘게 쓰지 않아요
     try {
       // 1차: 초안
       let content = await runModel(env, model, [{ role: 'system', content: SYSTEM }, { role: 'user', content: `기록 요약:\n${brief}` }]);
       if (!content.overview && !content.strengths.length) throw new Error('AI 답이 비어 있어요');
-      // 2차: 근거·문체 다듬기 (실패하면 초안 그대로)
-      try {
-        const polished = await runModel(env, model, [{ role: 'system', content: POLISH }, { role: 'user', content: `기록 요약:\n${brief}\n\n초안(JSON):\n${JSON.stringify(content)}` }]);
+      // 2차: 근거·문체 다듬기 (실패하면 초안 그대로) — 시간이 넉넉할 때만 (20초 안에 초안이 나왔을 때)
+      if (Date.now() - t0 < 20000) try {
+        const polished = await runModel(env, model, [{ role: 'system', content: POLISH }, { role: 'user', content: `기록 요약:\n${brief}\n\n초안(JSON):\n${JSON.stringify(content)}` }], 20000);
         if (polished.overview) content = polished;
       } catch { /* 초안 사용 */ }
       // 선생님 특별 코멘트가 있는데 AI가 비워 두면 메모 그대로라도 넣기
@@ -891,7 +893,7 @@ export async function processQueue(env, opts = {}) {
       await run(env, "UPDATE reports SET ai = ?, source = 'ai', model = ?, status = 'ready', error = '', tries = tries + 1, updated_at = ? WHERE id = ?", JSON.stringify(content), model, stamp, r.id);
     } catch (e) {
       const tries = (r.tries || 0) + 1;
-      if (tries >= 2 || opts.id || opts.fast) {
+      if (tries >= 1 || opts.id || opts.fast) {
         // 두 번 실패하면 기록만으로 정리해서라도 준비 (화면에 "AI 미사용"으로 표시)
         await run(env, "UPDATE reports SET ai = ?, source = 'rule', model = '', status = 'ready', error = ?, tries = ?, updated_at = ? WHERE id = ?",
           JSON.stringify(cleanContent(ruleWrite(facts))), String(e.message || e).slice(0, 300), tries, stamp, r.id);
