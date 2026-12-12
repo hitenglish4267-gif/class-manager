@@ -528,7 +528,7 @@ async function reportProcess(env, body) {
   // 학생 기록 모으기는 "리포트 만들기·미리보기 다시 만들기"에서 20명씩 나눠서 해요. 여기서는 AI 쓰기만 (서버 한도 503 방지)
   // 보고 있는 화면(종류·기간)의 리포트만 써요 — 다른 기간에 밀린 리포트 때문에 숫자가 안 줄던 문제
   if (!body.cont) await removeSkipped(env, settings, REPORT_KIND[kind], ref).catch(() => 0); // 중등부 등 뺄 학생 것은 먼저 지우기
-  const done = await processQueue(env, { limit: 2, parallel: 2, settings, kind: REPORT_KIND[kind], ref });
+  const done = await processQueue(env, body.fast ? { limit: 15, settings, kind: REPORT_KIND[kind], ref, fast: true } : { limit: 2, parallel: 2, settings, kind: REPORT_KIND[kind], ref });
   for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true, onlyStudents: new Set(d.ids) });
   const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
   return { ok: true, left: left ? left.n : 0 };

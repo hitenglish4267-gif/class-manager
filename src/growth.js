@@ -652,7 +652,8 @@ export function cleanContent(o) {
 }
 
 async function runModel(env, model, messages) {
-  const r = await env.AI.run(model, { messages, max_tokens: 3000, temperature: 0.4 });
+  // AI가 너무 오래 걸리면(40초) 포기하고 다음에 다시 → 두 번째엔 기록만으로 정리
+  const r = await Promise.race([env.AI.run(model, { messages, max_tokens: 3000, temperature: 0.4 }), new Promise((_, no) => setTimeout(() => no(new Error('AI 응답이 너무 늦어요')), 40000))]);
   const text = typeof r === 'string' ? r : r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response;
   return cleanContent(parseJson(text));
 }
@@ -885,11 +886,12 @@ export async function processQueue(env, opts = {}) {
       const prevRow = await first(env, 'SELECT ai, edited, facts FROM reports WHERE student_id = ? AND kind = ? AND ref < ? AND status = \'ready\' ORDER BY ref DESC LIMIT 1', r.student_id, r.kind, r.ref).catch(() => null);
       const pc = prevRow ? contentOf(prevRow) : null;
       if (pc) facts.prev_lines = [...(pc.pamus_diag || []).map((x) => String(x).split('|').slice(1).join(' ')), ...(pc.strengths || []), ...(pc.practice || [])].filter(Boolean).slice(0, 8);
+      if (opts.fast) throw new Error('기다리지 않고 기록만으로 정리');
       const { content, model } = await aiWrite(env, settings, facts);
       await run(env, "UPDATE reports SET ai = ?, source = 'ai', model = ?, status = 'ready', error = '', tries = tries + 1, updated_at = ? WHERE id = ?", JSON.stringify(content), model, stamp, r.id);
     } catch (e) {
       const tries = (r.tries || 0) + 1;
-      if (tries >= 2 || opts.id) {
+      if (tries >= 2 || opts.id || opts.fast) {
         // 두 번 실패하면 기록만으로 정리해서라도 준비 (화면에 "AI 미사용"으로 표시)
         await run(env, "UPDATE reports SET ai = ?, source = 'rule', model = '', status = 'ready', error = ?, tries = ?, updated_at = ? WHERE id = ?",
           JSON.stringify(cleanContent(ruleWrite(facts))), String(e.message || e).slice(0, 300), tries, stamp, r.id);
