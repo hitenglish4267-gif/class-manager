@@ -1198,6 +1198,23 @@ function goalsHtml(list) {
   if (!list || !list.length) return '';
   return `<ul class="goals">${list.map((g) => `<li><span class="gk">◎</span>${esc(g)}</li>`).join('')}</ul>`;
 }
+/** 한 칸(목록) 안에서 아이 이름은 처음 한 번만 — 매 줄 이름이 나오면 AI가 쓴 티가 나요 (원장님 요청) */
+export function nameOnce(lists, name) {
+  const full = String(name || '').trim();
+  if (!full) return lists;
+  const given = /^[가-힣]{3,}$/.test(full) ? full.slice(1) : full;
+  const call = callName(full);
+  const forms = [...new Set([full, call, given])].sort((a, b) => b.length - a.length).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const re = new RegExp(`(${forms.join('|')})(?:이가|이는|이를|이의|이와|이에게|이도|가|는|을|를|의|와|과|에게|도|이)?\\s*`, 'g');
+  let seen = false;
+  return lists.map((list) => (list || []).map((t) => {
+    const str = String(t);
+    let out = str.replace(re, (m) => { if (!seen) { seen = true; return m; } return ''; });
+    out = out.replace(/^\s+/, '').replace(/\s{2,}/g, ' ');
+    return out || str;
+  }));
+}
+
 export function reportHtml(settings, r, facts, c, opts = {}) {
   const g = growthSettings(settings);
   const W = facts.period || 1;
@@ -1217,12 +1234,17 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const areas = (facts.areas || []).length ? `<div class="areas">${facts.areas.map((a) => `<div class="area"><div class="an">${esc(a.name)}${a.trend ? ` <small class="tr ${a.trend === '상승' ? 'up' : a.trend === '하락' ? 'down' : ''}">${esc(a.trend)}</small>` : ''}</div><div>${a.marks.map((m) => { const base = m.replace(/ \d+회$/, ''); return `<span class="mk" style="background:${MARK_COLOR[base] || '#eee'}">${esc(m)}</span>`; }).join('')}</div></div>`).join('')}</div>` : '';
   const hw = facts.homework || {};
   const ach = `${p(c.overview)}${homeworkChart(facts.homework, W)}${areas}<div class="chips">${hw.rate != null ? `<span class="chip">숙제 완료율 ${hw.rate}%${hw.prev_rate != null ? ` <small>(${prevWord(W)} ${hw.prev_rate}%)</small>` : ''}</span>` : ''}${facts.progress_rate != null ? `<span class="chip">계획 진도 달성 ${facts.progress_rate}%</span>` : ''}</div>`;
+  // 목록 칸마다 이름은 한 번만
+  c = { ...c };
+  for (const k of ['strengths', 'growth', 'practice', 'weak_concepts', 'home_tips']) if (Array.isArray(c[k])) [c[k]] = nameOnce([c[k]], facts.student);
   const academy = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
   const wsrc = opts.workSrc || ((w) => `/r/${esc(r.token)}/w/${esc(w.token)}`);
   const works = (opts.works || []).length ? `<div class="works">${opts.works.map((w) => `<figure class="work"><a href="${wsrc(w)}" target="_blank" rel="noopener"><img src="${wsrc(w)}" loading="lazy" alt="${esc(typeLabel(w.type))}"></a><figcaption><div class="wt">${esc(dateShort(w.date))} · ${esc(typeLabel(w.type))}</div>${w.comment ? `<p>${esc(w.comment)}</p>` : ''}</figcaption></figure>`).join('')}</div>` : '';
   const ps = pamusSections(facts.pamus, c);
   const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
+  if (ps) { const [r, d, pl] = nameOnce([ps.remedy, c.academy_done, c.academy_plan], facts.student); ps.remedy = r; c.academy_done = d; c.academy_plan = pl; }
+  const academy2 = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
   const remedyHtml = ps && ps.remedy.length ? `<h3>학원에서 하는 보완</h3>${ul(ps.remedy)}` : '';
   const badge = ''; // 학부모 리포트에는 AI 사용 여부를 표시하지 않아요 (앱 화면에만 표시)
   const body = [
@@ -1237,7 +1259,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
     sec(`${prevWord(W)}보다 성장한 부분`, ul(c.growth), 'sky'),
     sec('조금 더 연습이 필요한 부분', ul(c.practice), 'lemon'),
     sec('이해가 부족하거나 어려워하는 학습 개념', ul(c.weak_concepts), 'peach'),
-    sec('학원에서 추가로 지도할 부분', remedyHtml + academy, 'lilac'),
+    sec('학원에서 추가로 지도할 부분', remedyHtml + academy2, 'lilac'),
     sec(`${labelsOf(W).next} 학습 목표`, goalsHtml(c.goals), 'sky'),
     sec(`${labelsOf(W).next} 학습 예정 내용`, planHtml(opts.plan, labelsOf(W)) + (p(c.next_week) || p(facts.next_plan ? `다음에는 ${facts.next_plan}을(를) 학습할 예정이에요.` : ''))),
     sec('가정에서 함께 도와주시면 좋은 부분', ul(homeOf(facts, ps))),
