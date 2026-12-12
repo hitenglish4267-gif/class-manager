@@ -155,6 +155,8 @@ export async function runSchedule(env, nowMs = Date.now()) {
   const qn = await all(env, "SELECT COUNT(*) AS n FROM reports WHERE status = 'queued'");
   const many = qn[0] && qn[0].n > Number(g.per_tick || 3);
   const refs = await processQueue(env, { settings, ...(many ? { limit: 16, parallel: 4 } : {}) });
+  // 밀린 게 없으면: 기록만으로 정리된 리포트(승인 전)를 AI로 다시 써 보기 (10분에 8명)
+  if (qn[0] && !qn[0].n) refs.push(...await processQueue(env, { settings, upgrade: true, limit: 8, parallel: 4 }));
   for (const r of refs) await generate(env, r.kind, r.ref, { settings, noEnsure: true, onlyStudents: new Set(r.ids) });
   const gdiff = mins - hmToMin(g.send);
   if (!manual && isGrowthDay && g.auto && gdiff >= 0 && gdiff < 120 && await claimJob(env, 'growth-send', now.date)) {
