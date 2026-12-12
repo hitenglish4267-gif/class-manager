@@ -13,7 +13,7 @@ import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
 import { pamusDay, savePamusGrades, savePamusAreas, savePamusTrack, savePamusStyle, loadChips, saveChip, TRACKS } from './pamus.js';
-import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, removeSkipped, homeShown, autoPlan, PLAN_FIELDS } from './growth.js';
+import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, removeSkipped, homeShown, planText, autoPlan, PLAN_FIELDS } from './growth.js';
 
 const SESSION_DAYS = 60;
 
@@ -499,12 +499,13 @@ async function reportGet(env, me, url) {
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   if (!r.edited) c.home_tips = homeShown(facts, c); // 직접 수정 칸에 리포트에 보이는 가정 부탁 그대로
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to) : [];
-  const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
+  let plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
+  if (r.edited) plan = null; // 직접 고친 리포트는 고친 '학습 예정' 그대로
   const ext = facts.period ? await extTestsFor(env, r.student_id, facts.period.from, facts.period.to) : [];
   const base = String(settings.base_url || '').replace(/\/+$/, '');
   return {
     id: r.id, student: r.student_name, student_id: r.student_id, kind: r.kind, ref: r.ref, status: r.status, source: r.source, model: r.model, error: r.error, edited: !!r.edited,
-    viewed_at: r.viewed_at, link: base ? `${base}/r/${r.token}` : `/r/${r.token}`, content: c,
+    viewed_at: r.viewed_at, link: base ? `${base}/r/${r.token}` : `/r/${r.token}`, content: plan ? { ...c, next_week: [...planText(plan), c.next_week].filter(Boolean).join('\n') } : c, // 직접 수정 칸에 보이는 그대로
     ext, unit: facts.period ? facts.period.unit : '', period: facts.period ? { from: facts.period.from, to: facts.period.to } : null,
     text: reportText(settings, facts, c, plan, ext, !!r.edited), html: reportHtml(settings, r, facts, c, { noTools: true, works, plan, ext, workSrc: (w) => `/api/works/${w.id}/img` }),
   };

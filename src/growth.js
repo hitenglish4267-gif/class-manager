@@ -139,8 +139,8 @@ export async function autoPlan(env, classId, period) {
 export async function planFor(env, studentId, rkind, ref, settings) {
   const mk = MSG_KIND[rkind];
   if (!mk) return null;
-  const st = await first(env, 'SELECT class_id FROM students WHERE id = ?', Number(studentId)).catch(() => null);
-  if (!st || !st.class_id) return null;
+  const st = await first(env, 'SELECT class_id, solo FROM students WHERE id = ?', Number(studentId)).catch(() => null);
+  if (!st || !st.class_id || st.solo) return null; // 개별 진도 학생은 반 계획을 붙이지 않아요 (다른 책을 써서)
   const row = await first(env, 'SELECT fields FROM class_plans WHERE class_id = ? AND kind = ? AND ref = ?', st.class_id, mk, ref).catch(() => null);
   let f = null;
   if (row) { try { f = JSON.parse(row.fields || '{}'); } catch { f = null; } }
@@ -155,7 +155,7 @@ function planHtml(plan, L) {
   const rows = PLAN_FIELDS.filter(([k]) => String(plan[k] || '').trim()).map(([k, label]) => `<div class="pl-row"><span class="pl-k">■ ${esc(label)}</span><span class="pl-v">${esc(plan[k]).replace(/\n/g, '<br>')}</span></div>`).join('');
   return rows ? `<div class="plan"><div class="pl-t">[${L.next === '다음 주' ? 'Weekly' : L.next === '다음 2주' ? 'Bi-weekly' : L.next === '다음 달' ? 'Monthly' : 'Next'} Plan]</div>${rows}</div>` : '';
 }
-function planText(plan) {
+export function planText(plan) {
   if (!plan) return [];
   return PLAN_FIELDS.filter(([k]) => String(plan[k] || '').trim()).map(([k, label]) => `${label}: ${String(plan[k]).replace(/\n/g, ' / ')}`);
 }
@@ -1389,7 +1389,7 @@ export async function reportPage(env, request, token) {
   const facts = JSON.parse(r.facts || '{}');
   const c = contentOf(r) || cleanContent(ruleWrite(facts));
   const works = facts.period ? await worksForReport(env, r.student_id, facts.period.from, facts.period.to).catch(() => []) : [];
-  const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
+  const plan = r.edited ? null : await planFor(env, r.student_id, r.kind, r.ref, settings); // 직접 고친 리포트는 고친 '학습 예정' 그대로
   const ext = facts.period ? await extTestsFor(env, r.student_id, facts.period.from, facts.period.to) : [];
   return new Response(reportHtml(settings, r, facts, c, { works, plan, ext }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
