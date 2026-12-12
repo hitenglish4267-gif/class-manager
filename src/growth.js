@@ -378,6 +378,7 @@ export function buildFacts(settings, s, cur, prev, period) {
     media,
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
     age: ageOf(s.pamus_age, s.pamus_track),
+    phonics: s.pamus_track === 'phonics' || /파닉스|사운드\s*닥터/i.test(`${s.class_name || ''} ${s.c_course || ''} ${s.s_course || ''}`),
     pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), name: s.name, from: period.from, hwRate: pct(cnt.done, hwTotal), vocaRetest: (cur.tests.get(s.id) || []).some((t) => isVoca(t.kind) && t.result === 'retest') }) : null,
   };
 }
@@ -614,6 +615,7 @@ export function briefFor(f) {
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
+  if (f.phonics) add('[파닉스반 아이] 이 아이는 파닉스(사운드닥터)로 영어 읽기를 처음 배우는 중입니다. 문법·독해·구문·라이팅·패턴 같은 말은 쓰지 않고, "소리(음가) → 단어 읽기 → 사이트워드 → 문장 읽기 → 받아쓰기" 흐름에서 지금 어디까지 왔는지를 쉬운 말로 씁니다 (예: "혼자 소리 내어 읽을 수 있는 단어가 늘었어요", "모르는 단어도 소리를 하나씩 붙여 읽어 보려고 해요"). skills 칸의 영역 이름은 "소리 익히기·단어 읽기·문장 읽기·받아쓰기·학습 습관" 중에서만 씁니다. 어려운 학습 용어(장모음·이중자음 등)는 꼭 필요할 때만 한 번, 쉬운 설명과 함께 씁니다.');
   if (f.prev_lines?.length) add(`지난 리포트 표현 (같은 문장·같은 시작을 피하고 새롭게 표현): ${f.prev_lines.join(' / ')}`);
   add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부, 아이가 공부한 교재·유인물을 가져오면 펼쳐 보고 노력을 칭찬해 주기만 씁니다. 숙제와 단어는 꼭 관심 가지고 챙겨 달라는 부탁을 반드시 넣습니다.');
   if (f.prev_notes?.mistakes?.length) add(`${prevWord(w)} 기록된 실수: ${f.prev_notes.mistakes.join(' / ')} (이번 기간에 같은 실수가 줄었는지 비교)`);
@@ -846,6 +848,19 @@ export function gentle(text) {
   }
   return out.join(' ').replace(/\s+/g, ' ').trim();
 }
+/** 파닉스반: 소리 → 단어 → 문장 읽기 사다리 (등급은 보여 주지 않고 '잘하고 있어요 / 연습하고 있어요'만) */
+const PH_STEPS = [['음가', '소리 익히기', '알파벳마다 내는 소리'], ['단어 읽기', '단어 읽기', '소리를 붙여 단어 읽기'], ['사이트워드', '사이트워드', '자주 나오는 단어 바로 읽기'], ['문장 읽기', '문장 읽기', '짧은 문장 소리 내어 읽기'], ['받아쓰기', '받아쓰기', '듣고 단어 쓰기']];
+function phonicsLadder(facts) {
+  const sk = (facts.pamus && facts.pamus.skills) || [];
+  const find = (k) => sk.find((x) => x.key === `파닉스|${k}`);
+  if (!PH_STEPS.some(([k]) => find(k))) return '';
+  const cells = PH_STEPS.map(([k, name, desc]) => {
+    const x = find(k);
+    const st = !x || !x.grade ? ['', '아직 평가 전', '#f1f1f4', '#8a8ea0'] : (x.grade === 'A' || x.grade === 'B') ? ['✓', '잘하고 있어요', '#e3f5d6', '#2f8f5b'] : ['●', '연습하고 있어요', '#fff4cc', '#a36a00'];
+    return `<div class="ph" style="background:${st[2]}"><div class="phn">${esc(name)}</div><div class="phd">${esc(desc)}</div><div class="phs" style="color:${st[3]}">${st[0]} ${st[1]}${x && x.up ? ' · 한 걸음 성장' : ''}</div></div>`;
+  }).join('<div class="pha">→</div>');
+  return `<style>.phl{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px}.ph{flex:1 1 110px;border-radius:12px;padding:10px;min-width:100px}.phn{font-weight:700;font-size:14px}.phd{font-size:12px;color:#6b6f80;margin:2px 0 6px}.phs{font-size:13px;font-weight:600}.pha{align-self:center;color:#b0b3c2;font-weight:700}@media(max-width:560px){.pha{display:none}}</style><div class="phl">${cells}</div><div class="sub" style="margin-top:6px">소리부터 문장까지, 한 단계씩 차근차근 올라가고 있어요.</div>`;
+}
 export function ruleWrite(f) {
   const w = f.period || 1;
   const j = (arr) => (arr || []).map((x) => `${dateShort(x.date)} ${x.text}`).filter(Boolean);
@@ -1051,6 +1066,7 @@ export function reportText(settings, facts, c, plan, ext, own = false) {
   sec('학원에서 추가로 지도할 부분', c.academy_plan);
   sec(`${labelsOf(W).next} 학습 목표`, c.goals);
   sec(`${labelsOf(W).next} 학습 예정`, [...planText(plan), c.next_week].filter(Boolean));
+  if (facts.phonics) { const sk = (facts.pamus && facts.pamus.skills) || []; sec('읽기 성장 단계', PH_STEPS.map(([k, name]) => { const x = sk.find((y) => y.key === `파닉스|${k}`); return x && x.grade ? `${name}: ${x.grade === 'A' || x.grade === 'B' ? '잘하고 있어요' : '연습하고 있어요'}` : ''; }).filter(Boolean)); }
   sec('가정에서 도와주시면 좋은 부분', own && c.home_tips.length ? c.home_tips : homeOf(facts, ps));
   sec('상담 때 함께 이야기 나눌 부분', c.consult_points);
   sec('선생님 한마디', [c.teacher_comment, c.director_note].filter(Boolean).join('\n'));
@@ -1287,6 +1303,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
     sec(`${labelsOf(W).cur} 시험 결과`, tests ? card + (card && (tk.some((k) => k.change != null && k.change <= -10)) ? '' : testChart(facts.test_series, W)) + tests : ''),
     sec('전국 평균과 함께 보는 시험 결과', extTestHtml(opts.ext)),
     sec('학습 성취도', ach),
+    facts.phonics ? sec('읽기 성장 단계', phonicsLadder(facts)) : '',
     ps && ps.diag.length ? sec('영역별 진단', pamusDiagHtml(ps), 'skills-sec') : sec('영역별 학습 진단', skillsHtml(c.skills), 'skills-sec'),
     sec(`${callName(facts.student)}의 학습 모습`, look, 'mint'),
     sec('우리 아이가 잘하고 있는 부분', ul(c.strengths), 'mint'),
