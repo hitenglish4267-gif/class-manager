@@ -128,10 +128,17 @@ export async function renderMessages(main) {
     const n = checkedList().length;
     const G = GK.includes(kind);
     const queued = G ? v.filter((m) => m.report_status === 'queued').length : 0;
+    const ruleN = G ? v.filter((m) => m.report_status === 'ready' && m.report_source === 'rule' && !m.report_edited && !m.checked && m.status !== 'sent' && m.status !== 'sending').length : 0;
     bar.replaceChildren(
       h('button', { class: 'btn small', disabled: !canCheck.length, onclick: () => bulk(canCheck, 1) }, G ? '모두 승인' : '모두 체크'),
       h('button', { class: 'btn small', disabled: !canUncheck.length, onclick: () => bulk(canUncheck, 0) }, G ? '승인 모두 해제' : '모두 해제'),
       G ? h('button', { class: 'btn small', onclick: () => openPlans(kind, ref, load) }, '📋 반별 다음 계획') : null,
+      G && !queued && ruleN ? h('button', { class: 'btn small primary', onclick: async (e) => {
+        if (!(await confirmBox('AI로 다시 쓸까요?', `기록만으로 정리된 ${ruleN}명을 AI가 다시 써요. 이미 승인했거나 보냈거나 직접 고친 리포트는 그대로 둬요.`, '다시 쓰기'))) return;
+        e.target.disabled = true;
+        try { await api('/api/report/process', { ref, kind, requeue: true }); await runAi(e.target); } catch (err) { toast(err.message, true); }
+        load();
+      } }, `기록만 정리된 ${ruleN}명 AI로 다시 쓰기`) : null,
       G && queued ? h('button', { class: 'btn small primary', 'data-ai-btn': '1', onclick: (e) => runAi(e.target) }, `AI로 지금 쓰기 (${queued}명 남음)`) : null,
       G && queued ? h('button', { class: 'btn small', onclick: async (e) => {
         if (!(await confirmBox('기다리지 않고 바로 정리할까요?', `남은 ${queued}명을 AI 없이 수업 기록·평가 문장만으로 바로 정리해요. 정리된 뒤 학생별 "AI 다시 쓰기"로 다시 쓸 수도 있어요.`, '바로 정리'))) return;
