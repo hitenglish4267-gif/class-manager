@@ -712,7 +712,7 @@ function secPamus() {
 
 // ───────── 주간 성장 리포트 ─────────
 function secGrowth() {
-  const g = A.settings.growth = { on: true, day: 6, gen: '07:00', send: '12:00', auto: true, model: '@cf/google/gemma-4-26b-a4b-it', per_tick: 3, brand: 'PAMUS ENGLISH', weeks: 2, anchor: '2026-12-12', ...A.settings.growth };
+  const g = A.settings.growth = { on: true, day: 6, pre: '22:00', gen: '07:00', send: '12:00', auto: true, model: '@cf/google/gemma-4-26b-a4b-it', per_tick: 3, brand: 'PAMUS ENGLISH', weeks: 2, anchor: '2026-12-12', ...A.settings.growth };
   const save = () => { setSetting('growth', { ...g }); S.meta.growth = { ...g }; };
   const sw = (key, label) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!g[key], onchange: (ev) => { g[key] = ev.target.checked; save(); } }), label);
   const time = (key) => h('input', { class: 'input', type: 'time', value: g[key], step: 600, onchange: (ev) => { g[key] = ev.target.value; save(); } });
@@ -725,7 +725,8 @@ function secGrowth() {
       field('보내는 주기', h('select', { class: 'input', onchange: (ev) => { g.weeks = Number(ev.target.value); save(); } }, [[2, '2주마다 (2주 기록을 모아서)'], [1, '매주']].map(([v, l]) => h('option', { value: v, selected: Number(g.weeks) === v }, l))), '2주마다면 아래 기준일과 짝이 맞는 토요일에 보내요'),
       field('2주마다 기준 발송일', h('input', { class: 'input', type: 'date', value: g.anchor, onchange: (ev) => { g.anchor = ev.target.value; save(); } }), '이 날짜부터 2주 간격으로 보내요 (예: 12/12 → 12/26, 1/9 …, 각각 직전 2주 월~금)'),
       field('만드는 요일', h('select', { class: 'input', onchange: (ev) => { g.day = Number(ev.target.value); save(); } }, [6, 0, 5].map((d) => h('option', { value: d, selected: Number(g.day) === d }, `${DOW_KO[d]}요일`))), '월~금 기록을 모아요'),
-      field('AI가 쓰기 시작하는 시간', time('gen'), '10분마다 몇 명씩 써요'),
+      field('전날 밤 미리 쓰기 시작', time('pre'), '리포트 날 전날(금) 이 시간부터 미리 써 둬서, 아침엔 다 쓰여 있어요'),
+      field('AI가 쓰기 시작하는 시간', time('gen'), '전날 밤에 못 쓴 게 있으면 이때 이어서 써요'),
       field('승인된 리포트 발송 시간', time('send'), '승인(체크)한 리포트만 나가요'),
       field('리포트 맨 위 영문 이름', h('input', { class: 'input', value: g.brand, oninput: (ev) => { g.brand = ev.target.value; save(); } }))),
     (() => {
