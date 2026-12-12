@@ -146,7 +146,10 @@ export async function runSchedule(env, nowMs = Date.now()) {
   }
   // 올린 학습 결과물 사진: AI 코멘트가 아직 없는 것 몇 장씩
   try { await processWorks(env, 3); } catch (e) { console.error('works', e); }
-  const refs = await processQueue(env, { settings });
+  // 쓸 리포트가 많으면 10분에 최대 16명(4명씩 동시에)까지 — 성장 리포트 날 오전 안에 끝나게
+  const qn = await all(env, "SELECT COUNT(*) AS n FROM reports WHERE status = 'queued'");
+  const many = qn[0] && qn[0].n > Number(g.per_tick || 3);
+  const refs = await processQueue(env, { settings, ...(many ? { limit: 16, parallel: 4 } : {}) });
   for (const r of refs) await generate(env, r.kind, r.ref, { settings, noEnsure: true, onlyStudents: new Set(r.ids) });
   const gdiff = mins - hmToMin(g.send);
   if (!manual && isGrowthDay && g.auto && gdiff >= 0 && gdiff < 120 && await claimJob(env, 'growth-send', now.date)) {
