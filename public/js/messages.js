@@ -133,6 +133,12 @@ export async function renderMessages(main) {
       h('button', { class: 'btn small', disabled: !canUncheck.length, onclick: () => bulk(canUncheck, 0) }, G ? '승인 모두 해제' : '모두 해제'),
       G ? h('button', { class: 'btn small', onclick: () => openPlans(kind, ref, load) }, '📋 반별 다음 계획') : null,
       G && queued ? h('button', { class: 'btn small primary', 'data-ai-btn': '1', onclick: (e) => runAi(e.target) }, `AI로 지금 쓰기 (${queued}명 남음)`) : null,
+      G && queued ? h('button', { class: 'btn small', onclick: async (e) => {
+        if (!(await confirmBox('기다리지 않고 바로 정리할까요?', `남은 ${queued}명을 AI 없이 수업 기록·평가 문장만으로 바로 정리해요. 정리된 뒤 학생별 "AI 다시 쓰기"로 다시 쓸 수도 있어요.`, '바로 정리'))) return;
+        e.target.disabled = true; let left = queued, n = 0;
+        while (left > 0 && n++ < 30) { try { const r = await api('/api/report/process', { ref, kind, fast: true }); left = r.left; e.target.textContent = `정리하는 중… (${left}명 남음)`; } catch (err) { toast(err.message, true); break; } }
+        toast('정리했어요. 확인하고 승인해 주세요'); load();
+      } }, '기다리지 않고 바로 정리 (AI 없이)') : null,
       data && (data.generated || data.list.length) ? h('button', { class: 'btn small ghost', onclick: async (e) => {
         e.target.disabled = true; await outbox.flushAll();
         if (GK.includes(kind)) { if (await rebuild(e.target)) toast('최신 수업 기록으로 다시 만들었어요'); load(); return; }
