@@ -7,7 +7,7 @@ import { handleApi } from './api.js';
 import { serveMedia, galleryPage, cleanupMedia } from './media.js';
 import { generate, sendMessages } from './messages.js';
 import { buildDay } from './context.js';
-import { reportPage, reportWorkImage, processQueue, growthSettings, periodFor } from './growth.js';
+import { reportPage, reportWorkImage, processQueue, growthSettings, periodFor, ensureReports } from './growth.js';
 import { processWorks, cleanupWorks } from './works.js';
 
 function versionOf(env) {
@@ -93,6 +93,8 @@ export async function runSchedule(env, nowMs = Date.now()) {
   if (!settings.director_pw) return;
   const now = kstNow(nowMs);
   const sch = settings.schedule;
+  // 원장님 승인 후에만 보내는 방식이면 자동 발송은 하지 않아요 (이 값이 빠져 있어서 그동안 10분 작업이 중간에 멈췄어요)
+  const manual = !settings.send_policy || settings.send_policy.director_only !== false;
 
   // 보내는 중에 멈춘 메시지 풀어 주기
   await run(env, "UPDATE messages SET status = 'failed', error = '보내는 중 멈췄어요. 다시 보내 주세요', lock_at = NULL WHERE status = 'sending' AND lock_at < ?", nowMs - 10 * 60 * 1000);
@@ -130,8 +132,17 @@ export async function runSchedule(env, nowMs = Date.now()) {
   const g = growthSettings(settings);
   // 2주마다면 기준 토요일과 짝이 맞는 날에만 (periodFor가 오늘을 기준일로 돌려줄 때)
   const isGrowthDay = g.on && now.dow === Number(g.day) && periodFor(settings, now.date).ref === now.date;
-  if (isGrowthDay && mins >= hmToMin(g.gen) && await claimJob(env, 'growth-gen', now.date)) {
-    await generate(env, 'growth', now.date, { settings });
+  // 20명씩 한 묶음을 10분마다 하나씩 (한 번에 다 하면 서버 한도에 걸려요). 실패하면 다음 10분에 다시
+  if (isGrowthDay && mins >= hmToMin(g.gen)) {
+    for (let p = 0; p < 20; p++) {
+      const job = `growth-gen-${p}`;
+      if (!(await claimJob(env, job, now.date))) continue;
+      try {
+        const w = await ensureReports(env, settings, now.date, 'weekly', { part: p });
+        if (p + 1 === w.parts) await generate(env, 'growth', now.date, { settings, noEnsure: true });
+      } catch (e) { console.error('growth-gen', p, e); await run(env, 'DELETE FROM jobs WHERE job = ? AND date = ?', job, now.date); }
+      break;
+    }
   }
   // 올린 학습 결과물 사진: AI 코멘트가 아직 없는 것 몇 장씩
   try { await processWorks(env, 3); } catch (e) { console.error('works', e); }
