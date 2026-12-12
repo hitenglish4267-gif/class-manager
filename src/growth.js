@@ -53,15 +53,17 @@ export function skipClassIds(settings, rows) {
   const g = (settings && settings.growth) || {};
   if (Array.isArray(g.skip_classes)) return new Set(g.skip_classes.map(Number));
   const ids = new Set();
-  for (const r of rows || []) if (r.class_id && /중\s*[1-3]|중등|중학/.test(String(r.class_name || ''))) ids.add(Number(r.class_id));
+  for (const r of rows || []) if (r.class_id && isMid(r.class_name)) ids.add(Number(r.class_id));
   return ids;
 }
 const MID = /중\s*[1-3]|중등|중학/;
+// '예비중등'·'예비중'은 초등이라 빼지 않아요
+const isMid = (name) => { const t = String(name || '').replace(/예비\s*중(등|학)?/g, ''); return MID.test(t); };
 /** 2주·1주 성장 리포트에서 뺄 학생: 과정이 '중등'인 학생 + 관리에서 고른 반 (고른 적 없으면 이름에 중1~3·중등·중학이 들어간 반) */
 export function skipStudents(settings, rows) {
   const cls = skipClassIds(settings, rows);
   const out = new Set();
-  for (const r of rows || []) if (cls.has(Number(r.class_id)) || MID.test(String(r.s_course || '')) || MID.test(String(r.c_course || ''))) out.add(r.id);
+  for (const r of rows || []) if (cls.has(Number(r.class_id)) || isMid(r.s_course) || isMid(r.c_course)) out.add(r.id);
   return out;
 }
 /** 이미 만들어진 리포트 중 뺄 학생 것은 지워요 (아직 AI가 안 쓴 것·보내지 않은 메시지만) */
