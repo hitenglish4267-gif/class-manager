@@ -390,8 +390,8 @@ export const DEFAULT_EVAL = {
 export const DEFAULT_GROWTH = {
   on: true,
   day: 6,            // 토요일
-  pre: '22:00',      // 리포트 날 전날 밤 이 시간부터 미리 만들고 써 두기
-  gen: '07:00',      // 리포트 만들기 시작
+  pre: '',           // (쓰지 않음) 전날 밤 이 시간부터 미리 쓰기
+  gen: '00:00',      // 리포트 날(토) 밤 12시부터 만들고 써서 아침엔 다 쓰여 있게
   send: '12:00',     // 승인된 리포트 발송
   auto: false,       // 발송 시간에 "승인된" 리포트만 자동 발송
   model: '@cf/google/gemma-4-26b-a4b-it',
