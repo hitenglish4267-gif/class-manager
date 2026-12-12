@@ -526,7 +526,8 @@ async function reportProcess(env, body) {
   const settings = await getSettings(env);
   const ref = periodOfKind(settings, REPORT_KIND[kind], String(body.ref || kstNow().date)).ref;
   // 학생 기록 모으기는 "리포트 만들기·미리보기 다시 만들기"에서 20명씩 나눠서 해요. 여기서는 AI 쓰기만 (서버 한도 503 방지)
-  const done = await processQueue(env, { limit: 1, settings });
+  // 보고 있는 화면(종류·기간)의 리포트만 써요 — 다른 기간에 밀린 리포트 때문에 숫자가 안 줄던 문제
+  const done = await processQueue(env, { limit: 2, parallel: 2, settings, kind: REPORT_KIND[kind], ref });
   for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true, onlyStudents: new Set(d.ids) });
   const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
   return { ok: true, left: left ? left.n : 0 };

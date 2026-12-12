@@ -847,13 +847,15 @@ export function ruleWrite(f) {
 export async function processQueue(env, opts = {}) {
   const settings = opts.settings || await getSettings(env);
   const g = growthSettings(settings);
-  const where = opts.id ? 'id = ?' : "status = 'queued'";
-  const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY ref DESC, id LIMIT ?`, ...(opts.id ? [opts.id] : []), opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
+  // 특정 리포트 → 그 하나 / 종류·기간을 주면 그 리포트들만 / 아니면 밀린 것 전부 (2주 리포트·최신 기간부터)
+  const where = opts.id ? 'id = ?' : opts.kind && opts.ref ? "status = 'queued' AND kind = ? AND ref = ?" : "status = 'queued'";
+  const args = opts.id ? [opts.id] : opts.kind && opts.ref ? [opts.kind, opts.ref] : [];
+  const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY CASE WHEN kind = 'weekly' THEN 0 ELSE 1 END, ref DESC, id LIMIT ?`, ...args, opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
   const refs = new Set();
   const ids = [];
   const one = async (r) => {
     ids.push(r.student_id);
-    const facts = JSON.parse(r.facts || '{}');
+    let facts = {}; try { facts = JSON.parse(r.facts || '{}'); } catch { /* 깨진 기록이면 빈 값으로 */ }
     const stamp = kstNow().stamp;
     try {
       const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
