@@ -510,7 +510,7 @@ const SYSTEM = `당신은 15년 넘게 초등·중등 아이들을 가르쳐 온
 - 예: "Voca 시험 평균 85% 이상 유지하기", "구문 분석에서 '잘함' 2회 이상 받기", "숙제 완료율 90% 이상"
 
 [분량]
-- overview: 5~6문장. 이 기간 전체를 한눈에 정리(수업 이해도, 계획한 진도를 따라가는 정도, 수업 태도와 과제 수행, 가장 눈에 띈 변화, 다음 기간의 초점).
+- overview: 5~6문장. 이 기간 전체를 한눈에 정리(수업 이해도, 계획한 진도를 따라가는 정도, 수업 태도와 과제 수행, 가장 눈에 띈 변화, 다음 기간의 초점). 마지막 문장은 가정에 드리는 따뜻한 부탁으로 "~부탁드려요"처럼 맺습니다 (예: "집에서는 숙제를 다 했는지만 한 번씩 봐 주시길 부탁드려요"). 숙제·단어 챙기기, 교재 칭찬, 끝까지 해내도록 응원 중에서 고르고, 배운 내용을 집에서 확인해 달라는 부탁은 쓰지 않습니다.
 - concepts: 이 기간에 배운 핵심 개념·활동 2~3문장.
 - strengths, growth, practice, weak_concepts, academy_done, academy_plan: 근거가 있는 것만, 항목마다 2~3문장(관찰→의미→다음 지도). 최대 4개.
 - next_week: 다음 기간 학습 예정 2문장 (교재·Unit 이름 포함).
@@ -731,7 +731,7 @@ export async function polishComment(env, settings, facts, text) {
 
 // ───────── 원장님이 직접 적은 짧은 멘트를 자연스럽고 전문적으로 (칸 하나 / 리포트 전체) ─────────
 const FIELD_GUIDE = {
-  overview: '학습 성취도 총평: 5~6문장 한 단락',
+  overview: '학습 성취도 총평: 5~6문장 한 단락. 마지막 문장은 가정에 드리는 따뜻한 부탁으로 "~부탁드려요"처럼 맺어요 (예: "집에서는 숙제를 다 했는지만 한 번씩 봐 주시길 부탁드려요")',
   skills: '영역별 학습 진단: 한 줄에 "영역|단계|진단" (단계는 도입·발전·안정·심화 중 하나, 진단 2~3문장)',
   concepts: '이번 기간 주요 학습 개념: 2~3문장',
   strengths: '잘하고 있는 부분: 항목마다 2~3문장 (관찰→의미→다음 지도)',
@@ -849,10 +849,11 @@ export function ruleWrite(f) {
   const hw = f.homework || {};
   const tk = (f.test_kinds || []).map((k) => `${k.kind} 평균 ${k.avg}%${k.change != null ? `(${prevWord(w)}보다 ${k.change >= 0 ? '+' : ''}${k.change}%p)` : ''}`).join(', ');
   const overview = [
-    `${f.student}는 ${unitWord(w)} 동안 ${(att.present || 0) + (att.late || 0)}번의 수업에 참여했어요${att.absent ? ` (결석 ${att.absent}회)` : ''}.`,
+    `${callName(f.student)}는 ${unitWord(w)} 동안 ${(att.present || 0) + (att.late || 0)}번의 수업에 참여했어요${att.absent ? ` (결석 ${att.absent}회)` : ''}.`,
     f.progress?.length ? `${f.books?.length ? f.books.join(', ') + ' ' : ''}${f.progress[0].done.split(' · ')[0]}부터 ${f.progress[f.progress.length - 1].done.split(' · ')[0]}까지 학습했어요.` : '',
     tk ? `시험은 ${tk}였어요.` : '',
     hw.rate != null ? `숙제 완료율은 ${hw.rate}%${hw.prev_rate != null ? `로 ${prevWord(w)} ${hw.prev_rate}%와 비교할 수 있어요` : '예요'}.` : '',
+    hw.rate != null && hw.rate < 100 ? '집에서도 숙제를 다 했는지 한 번씩 챙겨 봐 주시길 부탁드려요.' : '학원에서 공부한 교재를 가져오면 한 번 펼쳐 보고 칭찬해 주시길 부탁드려요.',
   ].filter(Boolean).join(' ');
   return {
     overview,
