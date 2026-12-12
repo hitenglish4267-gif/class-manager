@@ -728,6 +728,15 @@ function secGrowth() {
       field('AI가 쓰기 시작하는 시간', time('gen'), '10분마다 몇 명씩 써요'),
       field('승인된 리포트 발송 시간', time('send'), '승인(체크)한 리포트만 나가요'),
       field('리포트 맨 위 영문 이름', h('input', { class: 'input', value: g.brand, oninput: (ev) => { g.brand = ev.target.value; save(); } }))),
+    (() => {
+      const auto = !Array.isArray(g.skip_classes);
+      const isMid = (c) => /중\s*[1-3]|중등|중학/.test(String(c.name || ''));
+      const sel = new Set(auto ? A.classes.filter(isMid).map((c) => c.id) : g.skip_classes.map(Number));
+      return field('2주·1주 성장 리포트에서 뺄 반', h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px 14px' } },
+        ...A.classes.map((c) => h('label', { class: 'small' }, h('input', { type: 'checkbox', checked: sel.has(c.id), onchange: (ev) => {
+          if (ev.target.checked) sel.add(c.id); else sel.delete(c.id); g.skip_classes = [...sel]; save(); } }), ' ', c.name))),
+        auto ? '아직 고르지 않아서, 이름에 "중1·중2·중3·중등·중학"이 들어간 반을 빼고 있어요. 체크를 바꾸면 그대로 저장돼요.' : '체크한 반 학생은 2주·1주 성장 리포트를 만들지 않아요 (월간·분기 리포트는 그대로).');
+    })(),
     h('div', { class: 'grid2 mt' },
       field('AI 모델', h('select', { class: 'input', onchange: (ev) => { g.model = ev.target.value; save(); } }, MODELS.map(([v, l]) => h('option', { value: v, selected: g.model === v }, l)))),
       field('10분마다 쓰는 학생 수', h('input', { class: 'input', type: 'number', min: 1, max: 10, value: g.per_tick, oninput: (ev) => { g.per_tick = Number(ev.target.value) || 4; save(); } }), '무료 사용량을 넘으면 그날은 기록만으로 정리돼요')),

@@ -47,6 +47,14 @@ export function evalSettings(settings) {
   const e = settings.eval || {};
   return { items: Array.isArray(e.items) && e.items.length ? e.items : DEFAULT_EVAL.items, byClass: e.byClass || {} };
 }
+/** 2주·1주 성장 리포트에서 뺄 반 (관리에서 고른 반 · 고른 적 없으면 이름에 '중1~3·중등·중학'이 들어간 반) */
+export function skipClassIds(settings, rows) {
+  const g = (settings && settings.growth) || {};
+  if (Array.isArray(g.skip_classes)) return new Set(g.skip_classes.map(Number));
+  const ids = new Set();
+  for (const r of rows || []) if (r.class_id && /중\s*[1-3]|중등|중학/.test(String(r.class_name || ''))) ids.add(Number(r.class_id));
+  return ids;
+}
 export function growthSettings(settings) { return { ...DEFAULT_GROWTH, ...(settings.growth || {}) }; }
 export function itemsForClass(settings, classId) {
   const { items, byClass } = evalSettings(settings);
@@ -376,6 +384,8 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   const now = kstNow().stamp;
   const stmts = [];
   const PART = 20; // 한 번에 20명씩 (서버 한도 안에서)
+  const skip = skipClassIds(settings, students);
+  if (['weekly', 'week1'].includes(rkind) && skip.size) students.splice(0, students.length, ...students.filter((x) => !skip.has(Number(x.class_id))));
   const parts = Math.max(1, Math.ceil(students.length / PART));
   for (const [idx, s] of students.entries()) {
     if (opts.studentId && s.id !== Number(opts.studentId)) continue;
