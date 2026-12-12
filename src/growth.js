@@ -848,10 +848,10 @@ export async function processQueue(env, opts = {}) {
   const settings = opts.settings || await getSettings(env);
   const g = growthSettings(settings);
   const where = opts.id ? 'id = ?' : "status = 'queued'";
-  const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY id LIMIT ?`, ...(opts.id ? [opts.id] : []), opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
+  const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY ref DESC, id LIMIT ?`, ...(opts.id ? [opts.id] : []), opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
   const refs = new Set();
   const ids = [];
-  for (const r of rows) {
+  const one = async (r) => {
     ids.push(r.student_id);
     const facts = JSON.parse(r.facts || '{}');
     const stamp = kstNow().stamp;
@@ -875,7 +875,10 @@ export async function processQueue(env, opts = {}) {
       }
     }
     if (MSG_KIND[r.kind]) refs.add(`${MSG_KIND[r.kind]}|${r.ref}`);
-  }
+  };
+  // 여러 명을 동시에 (opts.parallel명씩)
+  const par = Math.max(1, Number(opts.parallel) || 1);
+  for (let i = 0; i < rows.length; i += par) await Promise.all(rows.slice(i, i + par).map(one));
   // [{ kind: 'growth' | 'growth1', ref }]
   return [...refs].map((x) => { const [kind, ref] = x.split('|'); return { kind, ref, ids }; });
 }
