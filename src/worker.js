@@ -2,12 +2,12 @@
 // Cloudflare Workers + D1(데이터) + R2(사진·영상) + 10분마다 예약 실행
 
 import { ensureSchema, getSettings, all, run } from './db.js';
-import { json, HttpError, kstNow, hmToMin, isLastDayOfMonth } from './util.js';
+import { json, HttpError, kstNow, hmToMin, isLastDayOfMonth, addDays, dowOf } from './util.js';
 import { handleApi } from './api.js';
 import { serveMedia, galleryPage, cleanupMedia } from './media.js';
 import { generate, sendMessages } from './messages.js';
 import { buildDay } from './context.js';
-import { reportPage, reportWorkImage, processQueue, growthSettings, periodFor, ensureReports } from './growth.js';
+import { reportPage, reportWorkImage, processQueue, growthSettings, periodFor, ensureReports, removeSkipped } from './growth.js';
 import { processWorks, cleanupWorks } from './works.js';
 
 function versionOf(env) {
@@ -130,17 +130,22 @@ export async function runSchedule(env, nowMs = Date.now()) {
 
   // 주간 성장 리포트: 정한 요일·시간에 만들기 시작 → 10분마다 몇 명씩 AI로 쓰기 → 발송 시간에 "승인된" 것만 보내기
   const g = growthSettings(settings);
-  // 2주마다면 기준 토요일과 짝이 맞는 날에만 (periodFor가 오늘을 기준일로 돌려줄 때)
+  // 2주마다면 기준 토요일과 짝이 맞는 날에만 (periodFor가 그날을 기준일로 돌려줄 때)
   const isGrowthDay = g.on && now.dow === Number(g.day) && periodFor(settings, now.date).ref === now.date;
+  // 리포트 날 전날 밤(기본 금 22:00)부터 미리 만들고 써서, 토요일 아침 7시엔 다 쓰여 있게 (원장님 요청 2026-12-12)
+  const tomorrow = addDays(now.date, 1);
+  const isEve = g.on && dowOf(tomorrow) === Number(g.day) && periodFor(settings, tomorrow).ref === tomorrow && mins >= hmToMin(g.pre || '22:00');
+  const genRef = isEve ? tomorrow : isGrowthDay ? now.date : null;
   // 20명씩 한 묶음을 10분마다 하나씩 (한 번에 다 하면 서버 한도에 걸려요). 실패하면 다음 10분에 다시
-  if (isGrowthDay && mins >= hmToMin(g.gen)) {
+  if (genRef) {
+    try { await removeSkipped(env, settings, 'weekly', genRef); } catch (e) { console.error('skip', e); }
     for (let p = 0; p < 20; p++) {
       const job = `growth-gen-${p}`;
-      if (!(await claimJob(env, job, now.date))) continue;
+      if (!(await claimJob(env, job, genRef))) continue;
       try {
-        const w = await ensureReports(env, settings, now.date, 'weekly', { part: p });
-        if (p + 1 === w.parts) await generate(env, 'growth', now.date, { settings, noEnsure: true });
-      } catch (e) { console.error('growth-gen', p, e); await run(env, 'DELETE FROM jobs WHERE job = ? AND date = ?', job, now.date); }
+        const w = await ensureReports(env, settings, genRef, 'weekly', { part: p });
+        if (p + 1 === w.parts) await generate(env, 'growth', genRef, { settings, noEnsure: true });
+      } catch (e) { console.error('growth-gen', p, e); await run(env, 'DELETE FROM jobs WHERE job = ? AND date = ?', job, genRef); }
       break;
     }
   }

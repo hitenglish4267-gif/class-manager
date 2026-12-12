@@ -390,6 +390,7 @@ export const DEFAULT_EVAL = {
 export const DEFAULT_GROWTH = {
   on: true,
   day: 6,            // 토요일
+  pre: '22:00',      // 리포트 날 전날 밤 이 시간부터 미리 만들고 써 두기
   gen: '07:00',      // 리포트 만들기 시작
   send: '12:00',     // 승인된 리포트 발송
   auto: false,       // 발송 시간에 "승인된" 리포트만 자동 발송

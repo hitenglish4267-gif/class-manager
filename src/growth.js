@@ -55,6 +55,27 @@ export function skipClassIds(settings, rows) {
   for (const r of rows || []) if (r.class_id && /중\s*[1-3]|중등|중학/.test(String(r.class_name || ''))) ids.add(Number(r.class_id));
   return ids;
 }
+const MID = /중\s*[1-3]|중등|중학/;
+/** 2주·1주 성장 리포트에서 뺄 학생: 과정이 '중등'인 학생 + 관리에서 고른 반 (고른 적 없으면 이름에 중1~3·중등·중학이 들어간 반) */
+export function skipStudents(settings, rows) {
+  const cls = skipClassIds(settings, rows);
+  const out = new Set();
+  for (const r of rows || []) if (cls.has(Number(r.class_id)) || MID.test(String(r.s_course || '')) || MID.test(String(r.c_course || ''))) out.add(r.id);
+  return out;
+}
+/** 이미 만들어진 리포트 중 뺄 학생 것은 지워요 (아직 AI가 안 쓴 것·보내지 않은 메시지만) */
+export async function removeSkipped(env, settings, rkind, ref) {
+  if (!['weekly', 'week1'].includes(rkind)) return 0;
+  const rows = await all(env, `SELECT s.id, s.class_id, c.name AS class_name, (SELECT name FROM courses WHERE id = s.course_id) AS s_course, (SELECT name FROM courses WHERE id = c.course_id) AS c_course
+    FROM reports r JOIN students s ON s.id = r.student_id LEFT JOIN classes c ON c.id = s.class_id WHERE r.kind = ? AND r.ref = ?`, rkind, ref);
+  const ids = [...skipStudents(settings, rows)];
+  if (!ids.length) return 0;
+  const j = JSON.stringify(ids);
+  const mk = Object.keys(REPORT_KIND).find((k) => REPORT_KIND[k] === rkind);
+  await run(env, "DELETE FROM messages WHERE kind = ? AND ref = ? AND status NOT IN ('sent', 'sending') AND student_id IN (SELECT value FROM json_each(?))", mk, ref, j);
+  await run(env, "DELETE FROM reports WHERE kind = ? AND ref = ? AND student_id IN (SELECT value FROM json_each(?)) AND student_id NOT IN (SELECT student_id FROM messages WHERE kind = ? AND ref = ? AND status IN ('sent', 'sending'))", rkind, ref, j, mk, ref);
+  return ids.length;
+}
 export function growthSettings(settings) { return { ...DEFAULT_GROWTH, ...(settings.growth || {}) }; }
 export function itemsForClass(settings, classId) {
   const { items, byClass } = evalSettings(settings);
@@ -378,14 +399,14 @@ export async function ensureReports(env, settings, ref, rkind = 'weekly', opts =
   const lessonTitle = new Map(lessonIds.length ? (await all(env, 'SELECT id, title FROM lessons WHERE id IN (SELECT value FROM json_each(?))', JSON.stringify(lessonIds))).map((x) => [x.id, x.title]) : []);
   for (const l of cur.logs.values()) { l.book = curNames.get(l.curriculum_id) || ''; l.title = lessonTitle.get(l.lesson_id) || ''; }
   for (const l of prev.logs.values()) l.book = curNames.get(l.curriculum_id) || '';
-  const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name FROM students s
+  const students = await all(env, `SELECT s.*, c.name AS class_name, c.type AS class_type, c.pamus_track, c.pamus_age, t.name AS teacher_name,
+    (SELECT name FROM courses WHERE id = s.course_id) AS s_course, (SELECT name FROM courses WHERE id = c.course_id) AS c_course FROM students s
     LEFT JOIN classes c ON c.id = s.class_id LEFT JOIN teachers t ON t.id = c.teacher_id WHERE s.deleted = 0 ORDER BY s.id`);
   const existing = new Map((await all(env, 'SELECT * FROM reports WHERE kind = ? AND ref = ?', rkind, w.ref)).map((r) => [r.student_id, r]));
   const now = kstNow().stamp;
   const stmts = [];
   const PART = 20; // 한 번에 20명씩 (서버 한도 안에서)
-  const skip = skipClassIds(settings, students);
-  if (['weekly', 'week1'].includes(rkind) && skip.size) students.splice(0, students.length, ...students.filter((x) => !skip.has(Number(x.class_id))));
+  if (['weekly', 'week1'].includes(rkind)) { const skip = skipStudents(settings, students); if (skip.size) students.splice(0, students.length, ...students.filter((x) => !skip.has(x.id))); }
   const parts = Math.max(1, Math.ceil(students.length / PART));
   for (const [idx, s] of students.entries()) {
     if (opts.studentId && s.id !== Number(opts.studentId)) continue;

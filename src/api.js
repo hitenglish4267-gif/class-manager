@@ -13,7 +13,7 @@ import { RECOMMENDED_KAKAO, DEFAULT_SMS, KIND_LABELS, CUSHION_LABELS, BASIC_ONLY
 import { worksList, workRow, workUpload, workUpdate, workDelete, workImage, workAnalyze, worksForReport, WORK_TYPES } from './works.js';
 import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready } from './media.js';
 import { pamusDay, savePamusGrades, savePamusAreas, savePamusTrack, savePamusStyle, loadChips, saveChip, TRACKS } from './pamus.js';
-import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, autoPlan, PLAN_FIELDS } from './growth.js';
+import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, removeSkipped, autoPlan, PLAN_FIELDS } from './growth.js';
 
 const SESSION_DAYS = 60;
 
@@ -527,6 +527,7 @@ async function reportProcess(env, body) {
   const ref = periodOfKind(settings, REPORT_KIND[kind], String(body.ref || kstNow().date)).ref;
   // 학생 기록 모으기는 "리포트 만들기·미리보기 다시 만들기"에서 20명씩 나눠서 해요. 여기서는 AI 쓰기만 (서버 한도 503 방지)
   // 보고 있는 화면(종류·기간)의 리포트만 써요 — 다른 기간에 밀린 리포트 때문에 숫자가 안 줄던 문제
+  if (!body.cont) await removeSkipped(env, settings, REPORT_KIND[kind], ref).catch(() => 0); // 중등부 등 뺄 학생 것은 먼저 지우기
   const done = await processQueue(env, { limit: 2, parallel: 2, settings, kind: REPORT_KIND[kind], ref });
   for (const d of done) await generate(env, d.kind, d.ref, { settings, noEnsure: true, onlyStudents: new Set(d.ids) });
   const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
@@ -652,7 +653,7 @@ async function saveSetting(env, body) {
   }
   if (body.key === 'growth') {
     const hm = (v, d) => (/^\d{2}:\d{2}$/.test(String(v)) ? String(v) : d);
-    value = { on: value.on !== false, day: Math.min(6, Math.max(0, Number(value.day ?? 6))), gen: hm(value.gen, '07:00'), send: hm(value.send, '12:00'),
+    value = { on: value.on !== false, day: Math.min(6, Math.max(0, Number(value.day ?? 6))), pre: hm(value.pre, '22:00'), gen: hm(value.gen, '07:00'), send: hm(value.send, '12:00'),
       auto: value.auto !== false, model: String(value.model || '@cf/google/gemma-4-26b-a4b-it').slice(0, 80), per_tick: Math.min(10, Math.max(1, Number(value.per_tick) || 3)),
       brand: String(value.brand || 'PAMUS ENGLISH').slice(0, 40), weeks: Number(value.weeks) === 1 ? 1 : 2,
       anchor: /^\d{4}-\d{2}-\d{2}$/.test(String(value.anchor)) ? String(value.anchor) : '2026-12-12',
