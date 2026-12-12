@@ -9,6 +9,7 @@ import { all, first, run, getSettings } from './db.js';
 import { addDays, dateShort, dowOf, kstNow, randomToken } from './util.js';
 import { oneLine } from './progress.js';
 import { buildDay } from './context.js';
+import { haeyo } from './haeyo.js';
 import { ageOf, homeOf, pamusRange, pamusFacts, pamusSections, pamusBrief, pamusDiagHtml, pamusText, loadChips, PAMUS_CSS } from './pamus.js';
 import { DEFAULT_EVAL, DEFAULT_GROWTH } from './defaults.js';
 
@@ -653,7 +654,8 @@ export function cleanContent(o) {
 
 async function runModel(env, model, messages, ms = 30000) {
   // AI가 너무 오래 걸리면 포기 → 다른 모델 → 그래도 안 되면 기록만으로 정리
-  const r = await Promise.race([env.AI.run(model, { messages, max_tokens: 2000, temperature: 0.4 }), new Promise((_, no) => setTimeout(() => no(new Error('AI 응답이 너무 늦어요')), ms))]);
+  let timer;
+  const r = await Promise.race([env.AI.run(model, { messages, max_tokens: 2000, temperature: 0.4 }), new Promise((_, no) => { timer = setTimeout(() => no(new Error('AI 응답이 너무 늦어요')), ms); })]).finally(() => clearTimeout(timer));
   const text = typeof r === 'string' ? r : r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response;
   return cleanContent(parseJson(text));
 }
@@ -872,7 +874,9 @@ export async function processQueue(env, opts = {}) {
   const settings = opts.settings || await getSettings(env);
   const g = growthSettings(settings);
   // 특정 리포트 → 그 하나 / 종류·기간을 주면 그 리포트들만 / 아니면 밀린 것 전부 (2주 리포트·최신 기간부터)
-  const where = opts.id ? 'id = ?' : opts.kind && opts.ref ? "status = 'queued' AND kind = ? AND ref = ?" : "status = 'queued'";
+  // upgrade: AI가 안 돼서 기록만으로 정리한 리포트를, 아직 승인·발송 전이고 직접 고치지 않았으면 AI로 다시 써 보기
+  const UP = "status = 'ready' AND source = 'rule' AND kind = 'weekly' AND (edited IS NULL OR edited = '') AND tries < 4 AND student_id NOT IN (SELECT student_id FROM messages m WHERE m.kind = 'growth' AND m.ref = reports.ref AND (m.checked = 1 OR m.status IN ('sent', 'sending')))";
+  const where = opts.id ? 'id = ?' : opts.upgrade ? UP : opts.kind && opts.ref ? "status = 'queued' AND kind = ? AND ref = ?" : "status = 'queued'";
   const args = opts.id ? [opts.id] : opts.kind && opts.ref ? [opts.kind, opts.ref] : [];
   const rows = await all(env, `SELECT * FROM reports WHERE ${where} ORDER BY CASE WHEN kind = 'weekly' THEN 0 ELSE 1 END, ref DESC, id LIMIT ?`, ...args, opts.id ? 1 : Math.max(1, Number(opts.limit || g.per_tick) || 4));
   const refs = new Set();
@@ -892,6 +896,7 @@ export async function processQueue(env, opts = {}) {
       const { content, model } = await aiWrite(env, settings, facts);
       await run(env, "UPDATE reports SET ai = ?, source = 'ai', model = ?, status = 'ready', error = '', tries = tries + 1, updated_at = ? WHERE id = ?", JSON.stringify(content), model, stamp, r.id);
     } catch (e) {
+      if (opts.upgrade) { await run(env, 'UPDATE reports SET tries = tries + 1, error = ?, updated_at = ? WHERE id = ?', String(e.message || e).slice(0, 300), stamp, r.id); return; }
       const tries = (r.tries || 0) + 1;
       if (tries >= 1 || opts.id || opts.fast) {
         // 두 번 실패하면 기록만으로 정리해서라도 준비 (화면에 "AI 미사용"으로 표시)
@@ -1025,7 +1030,7 @@ export function reportText(settings, facts, c, plan, ext) {
   sec(`${labelsOf(W).cur} 시험 결과`, (facts.tests || []).map((t) => `${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`));
   sec('전국 평균과 함께 보는 시험 결과', extTestLines(ext));
   sec('학습 성취도', c.overview);
-  const ps = pamusSections(facts.pamus, c);
+  const ps = psHaeyo(pamusSections(facts.pamus, c));
   if (ps && ps.diag.length) sec('영역별 진단', pamusText(ps));
   else sec('영역별 학습 진단', (c.skills || []).map((x) => { const p = String(x).split('|'); return p.length >= 3 ? `${p[0]} (${p[1]} 단계): ${p.slice(2).join(' ')}` : x; }));
   if (ps) { sec('학습 모습', ps.look.join(' ')); sec('학원에서 하는 보완', ps.remedy); }
@@ -1198,6 +1203,26 @@ function goalsHtml(list) {
   if (!list || !list.length) return '';
   return `<ul class="goals">${list.map((g) => `<li><span class="gk">◎</span>${esc(g)}</li>`).join('')}</ul>`;
 }
+/** 학부모 리포트 말투: 문장 끝을 "~해요"로 (은행 문장·기록만으로 정리한 문장도 선생님이 쓴 말투로) */
+export function toHaeyo(c) {
+  const out = { ...c };
+  for (const [k, v] of Object.entries(out)) {
+    if (k === 'skills' || k === 'pamus_diag') continue;
+    if (typeof v === 'string') out[k] = haeyo(v);
+    else if (Array.isArray(v)) out[k] = v.map((x) => (typeof x === 'string' ? haeyo(x) : x));
+  }
+  return out;
+}
+function psHaeyo(ps) {
+  if (!ps) return ps;
+  // 한 영역에 문장이 줄줄이 붙으면 기계적으로 보여서 2문장까지, 같은 끝맺음은 바꿔서
+  const tidy = (t) => {
+    const ss = haeyo(t).split(/(?<=[요다]\.)\s+/).filter(Boolean).slice(0, 2);
+    if (ss.length === 2 && /필요해요\.?$/.test(ss[0]) && /연습이 필요해요\.?$/.test(ss[1])) ss[1] = ss[1].replace(/연습이 필요해요(\.?)$/, '연습도 함께 하고 있어요$1');
+    return ss.join(' ');
+  };
+  return { ...ps, diag: ps.diag.map((d) => ({ ...d, text: tidy(d.text) })), look: ps.look.map(haeyo), remedy: ps.remedy.map(haeyo), home: ps.home.map(haeyo) };
+}
 /** 한 칸(목록) 안에서 아이 이름은 처음 한 번만 — 매 줄 이름이 나오면 AI가 쓴 티가 나요 (원장님 요청) */
 export function nameOnce(lists, name) {
   const full = String(name || '').trim();
@@ -1235,13 +1260,13 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const hw = facts.homework || {};
   const ach = `${p(c.overview)}${homeworkChart(facts.homework, W)}${areas}<div class="chips">${hw.rate != null ? `<span class="chip">숙제 완료율 ${hw.rate}%${hw.prev_rate != null ? ` <small>(${prevWord(W)} ${hw.prev_rate}%)</small>` : ''}</span>` : ''}${facts.progress_rate != null ? `<span class="chip">계획 진도 달성 ${facts.progress_rate}%</span>` : ''}</div>`;
   // 목록 칸마다 이름은 한 번만
-  c = { ...c };
+  c = toHaeyo(c);
   for (const k of ['strengths', 'growth', 'practice', 'weak_concepts', 'home_tips']) if (Array.isArray(c[k])) [c[k]] = nameOnce([c[k]], facts.student);
   const academy = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
   const wsrc = opts.workSrc || ((w) => `/r/${esc(r.token)}/w/${esc(w.token)}`);
   const works = (opts.works || []).length ? `<div class="works">${opts.works.map((w) => `<figure class="work"><a href="${wsrc(w)}" target="_blank" rel="noopener"><img src="${wsrc(w)}" loading="lazy" alt="${esc(typeLabel(w.type))}"></a><figcaption><div class="wt">${esc(dateShort(w.date))} · ${esc(typeLabel(w.type))}</div>${w.comment ? `<p>${esc(w.comment)}</p>` : ''}</figcaption></figure>`).join('')}</div>` : '';
-  const ps = pamusSections(facts.pamus, c);
+  const ps = psHaeyo(pamusSections(facts.pamus, c));
   const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
   if (ps) { const [r, d, pl] = nameOnce([ps.remedy, c.academy_done, c.academy_plan], facts.student); ps.remedy = r; c.academy_done = d; c.academy_plan = pl; }
   const academy2 = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
