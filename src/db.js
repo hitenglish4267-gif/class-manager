@@ -142,6 +142,16 @@ async function genMidnightOnce(env) {
   await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('growth_gen_v3', '1') ON CONFLICT(k) DO NOTHING").run();
 }
 
+// 한 번만: 2주 리포트는 금요일 밤 11시부터 미리 만들고 쓰기 (2026-12-20 원장님 요청)
+async function genEve23Once(env) {
+  if (await env.DB.prepare("SELECT v FROM settings WHERE k = 'growth_gen_v4'").first()) return;
+  const row = await env.DB.prepare("SELECT v FROM settings WHERE k = 'growth'").first();
+  const v = row ? JSON.parse(row.v || '{}') : {};
+  v.pre = '23:00';
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('growth', ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v").bind(JSON.stringify(v)).run();
+  await env.DB.prepare("INSERT INTO settings (k, v) VALUES ('growth_gen_v4', '1') ON CONFLICT(k) DO NOTHING").run();
+}
+
 let ready = false;
 export async function ensureSchema(env) {
   if (ready) return;
@@ -153,6 +163,7 @@ export async function ensureSchema(env) {
   try { await approvalOnlyOnce(env); } catch (e) { console.error('approvalOnly', e); }
   try { await anchorOnce(env); } catch (e) { console.error('anchor', e); }
   try { await genMidnightOnce(env); } catch (e) { console.error('genMidnight', e); }
+  try { await genEve23Once(env); } catch (e) { console.error('genEve23', e); }
   try { const { pamusOnce } = await import('./pamus.js'); await pamusOnce(env); } catch (e) { console.error('pamus', e); }
   ready = true;
 }
