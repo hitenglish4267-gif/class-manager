@@ -615,7 +615,7 @@ export function briefFor(f) {
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
-  { const sf = strengthFacts(f); add(`잘하는 부분 근거 (strengths에 꼭 2개 이상 씁니다 — 칭찬은 구체적으로: 무엇을 잘했는지 → 그게 어떤 힘인지 → 다음에 어떻게 넓혀 갈지):${sf.length ? '\n- ' + sf.join('\n- ') : ' (따로 기록된 칭찬거리가 적으면 성실한 출석·수업 참여·시험 응시처럼 기록에 있는 사실에서 찾습니다. 지어내지 않습니다.)'}`); }
+  { const sf = strengthFacts(f); add(`잘하는 부분 근거 (strengths에 꼭 2개 이상 씁니다. 그중 적어도 1개는 태도·숙제가 아니라 수업에서 새로 배우고 잘하게 된 학습 내용(무엇을 배웠고 이제 무엇을 할 수 있게 됐는지)이나 지난번보다 발전한 점(전에는 어려워했던 것을 이제 스스로 해내는 모습)이어야 합니다 — 칭찬은 구체적으로: 무엇을 잘했는지 → 그게 어떤 힘인지 → 다음에 어떻게 넓혀 갈지):${sf.length ? '\n- ' + sf.join('\n- ') : ' (따로 기록된 칭찬거리가 적으면 성실한 출석·수업 참여·시험 응시처럼 기록에 있는 사실에서 찾습니다. 지어내지 않습니다.)'}`); }
   if (f.phonics) add('[파닉스반 아이] 이 아이는 파닉스(사운드닥터)로 영어 읽기를 처음 배우는 중입니다. 문법·독해·구문·라이팅·패턴 같은 말은 쓰지 않고, "소리(음가) → 단어 읽기 → 사이트워드 → 문장 읽기 → 받아쓰기" 흐름에서 지금 어디까지 왔는지를 쉬운 말로 씁니다 (예: "혼자 소리 내어 읽을 수 있는 단어가 늘었어요", "모르는 단어도 소리를 하나씩 붙여 읽어 보려고 해요"). skills 칸의 영역 이름은 "소리 익히기·단어 읽기·문장 읽기·받아쓰기·학습 습관" 중에서만 씁니다. 어려운 학습 용어(장모음·이중자음 등)는 꼭 필요할 때만 한 번, 쉬운 설명과 함께 씁니다.');
   if (f.prev_lines?.length) add(`지난 리포트 표현 (같은 문장·같은 시작을 피하고 새롭게 표현): ${f.prev_lines.join(' / ')}`);
   add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부, 아이가 공부한 교재·유인물을 가져오면 펼쳐 보고 노력을 칭찬해 주기만 씁니다. 숙제와 단어는 꼭 관심 가지고 챙겨 달라는 부탁을 반드시 넣습니다.');
@@ -864,11 +864,37 @@ function phonicsLadder(facts) {
 }
 /** 잘하는 부분 근거 모으기 — 선생님이 '잘함'을 잘 안 눌러도 시험·숙제·출석·PAMUS 평가에서 칭찬거리를 찾아요 */
 export function strengthFacts(f) {
-  const out = [];
+  const learn = [], out = [];
+  const short = (t) => { const ps = String(t || '').split(/\s*[·/|]\s*/).map((x) => x.trim()).filter(Boolean); return (ps.length > 1 && !/^(day|unit|lesson)\s*\d/i.test(ps[1]) ? ps[1] : ps[0] || '').slice(0, 40); };
+  // ① 수업에서 배운 내용을 잘 해낸 것 (단원·책 마무리 시험 90점 이상 → 그 사이 배운 차시)
+  const prog = f.progress || [];
+  let last = '';
+  for (const t of [...(f.tests || [])].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (/voca|vocab|단어/i.test(t.kind)) continue;
+    const from = last; last = t.date;
+    if (t.pct == null || t.pct < 90) continue;
+    const ls = [...new Set(prog.filter((p) => p.date <= t.date && p.date > from).map((p) => short(p.done)).filter(Boolean))];
+    const what = ls.length ? (ls.length > 2 ? `${ls[0]}~${ls[ls.length - 1]}` : ls.join(', ')) : '';
+    const nm = /final|monthly/i.test(t.kind) ? '책 마무리 시험' : 'Unit 시험';
+    learn.push(`${dateShort(t.date)} ${nm}${what ? `(${what})` : ''}을 ${t.pct}점으로 마쳤어요. 배운 내용을 스스로 정확하게 이해하고 있어요.`);
+  }
+  // ② 수업 평가에서 '잘함'을 받거나 나아진 학습 영역
+  for (const a of f.areas || []) {
+    if (a.group === 'attitude') continue;
+    const good = (a.timeline || []).filter((x) => /매우 잘함|잘함/.test(x));
+    if (good.length) learn.push(`${a.name}: 수업 평가에서 '잘함'을 ${good.length}번 받았어요${a.trend === '상승' ? '. 지난 기간보다 한층 발전했어요' : ''}.`);
+    else if (a.trend === '상승') learn.push(`${a.name}: 지난 기간보다 한층 발전했어요.`);
+  }
+  // ③ PAMUS 영역 평가: 지난번보다 올라간 영역
+  for (const sk of (f.pamus && f.pamus.skills) || []) if (sk.up) learn.push(`${sk.label.split(' · ').pop()}: 지난번보다 한 걸음 성장했어요.`);
+  // ④ 지난번 보강이 필요했던 내용이 이번엔 다시 나오지 않으면
+  const nowNeed = [...((f.notes && f.notes.extra_need) || []), ...((f.notes && f.notes.weak) || [])];
+  if (!nowNeed.length) for (const x of ((f.prev_notes && f.prev_notes.extra_need) || []).slice(0, 1)) learn.push(`지난번 보강했던 '${short(x)}'은(는) 이번에는 따로 보강하지 않아도 될 만큼 익혔어요.`);
   const W = f.period || {};
   const span = W.unit === 'month' ? '이번 달' : W.unit === 'quarter' || W.unit === 'consult' ? '최근 석 달' : W.weeks === 1 ? '이번 주' : '이번 2주';
   for (const k of f.test_kinds || []) {
     if (k.avg == null || k.avg < 90) continue;
+    if (!/voca|vocab|단어/i.test(k.kind) && learn.some((x) => /시험/.test(x))) continue;
     const nm = /voca|vocab|단어/i.test(k.kind) ? '단어 시험' : /final|monthly/i.test(k.kind) ? '책 마무리 시험' : /unit|weekly/i.test(k.kind) ? 'Unit 시험' : `${k.kind} 시험`;
     out.push(`${nm} 평균이 ${k.avg}%예요. ${/단어/.test(nm) ? '새 단어를 꾸준히 정확하게 외워 오고 있어요.' : '배운 내용을 정확하게 이해하고 있다는 뜻이에요.'}`);
   }
@@ -882,11 +908,12 @@ export function strengthFacts(f) {
       if (sk.grade !== 'A' && sk.grade !== 'B') continue;
       const c = (sk.chips || []).find((x) => String(x.grade || '').split(',').includes(sk.grade)) || (sk.chips || [])[0];
       const d = c && String(c.diagnosis || '').split(/(?<=[.다요])\s+/)[0];
-      if (d) out.push(`${sk.label.split(' · ').pop()}: ${d}`);
+      if (d) learn.push(`${sk.label.split(' · ').pop()}: ${d}`);
     }
     for (const a of p.attitude || []) if (a.good > 0 && a.care === 0) { const c = (a.chips || []).find((x) => x.grade === '좋음'); if (c && c.diagnosis) out.push(c.diagnosis); }
   }
-  return [...new Set(out)];
+  // 배운 내용 칭찬을 먼저, 태도·습관 칭찬은 뒤에
+  return [...new Set([...learn, ...out])];
 }
 export function ruleWrite(f) {
   const w = f.period || 1;
