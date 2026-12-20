@@ -615,6 +615,7 @@ export function briefFor(f) {
   notesOut('선생님 특별 코멘트 (teacher_comment에 우선 반영)', n.special);
   if (f.works?.length) { add('학습 결과물 사진에 대한 선생님 확인 코멘트 (라이팅·교재 등 실제 결과물 근거 — strengths·practice·growth에 활용):'); for (const x of f.works) add(`- ${dateShort(x.date)} ${x.type}: ${x.comment}`); }
   if (f.pamus) add(pamusBrief(f.pamus));
+  { const sf = strengthFacts(f); add(`잘하는 부분 근거 (strengths에 꼭 2개 이상 씁니다 — 칭찬은 구체적으로: 무엇을 잘했는지 → 그게 어떤 힘인지 → 다음에 어떻게 넓혀 갈지):${sf.length ? '\n- ' + sf.join('\n- ') : ' (따로 기록된 칭찬거리가 적으면 성실한 출석·수업 참여·시험 응시처럼 기록에 있는 사실에서 찾습니다. 지어내지 않습니다.)'}`); }
   if (f.phonics) add('[파닉스반 아이] 이 아이는 파닉스(사운드닥터)로 영어 읽기를 처음 배우는 중입니다. 문법·독해·구문·라이팅·패턴 같은 말은 쓰지 않고, "소리(음가) → 단어 읽기 → 사이트워드 → 문장 읽기 → 받아쓰기" 흐름에서 지금 어디까지 왔는지를 쉬운 말로 씁니다 (예: "혼자 소리 내어 읽을 수 있는 단어가 늘었어요", "모르는 단어도 소리를 하나씩 붙여 읽어 보려고 해요"). skills 칸의 영역 이름은 "소리 익히기·단어 읽기·문장 읽기·받아쓰기·학습 습관" 중에서만 씁니다. 어려운 학습 용어(장모음·이중자음 등)는 꼭 필요할 때만 한 번, 쉬운 설명과 함께 씁니다.');
   if (f.prev_lines?.length) add(`지난 리포트 표현 (같은 문장·같은 시작을 피하고 새롭게 표현): ${f.prev_lines.join(' / ')}`);
   add('home_tips 방침 (꼭 지킴): 집에서 배운 내용을 떠올리게 하거나 영어 문장을 말해 보게 하는 등 학습 내용 점검은 절대 쓰지 않습니다. 숙제를 다 했는지 점검, 단어 암기 수시 확인, 우리말 책 읽기와 질문을 주고받는 습관, 어렵지만 끝까지 포기하지 않도록 격려하는 마음공부, 아이가 공부한 교재·유인물을 가져오면 펼쳐 보고 노력을 칭찬해 주기만 씁니다. 숙제와 단어는 꼭 관심 가지고 챙겨 달라는 부탁을 반드시 넣습니다.');
@@ -861,6 +862,32 @@ function phonicsLadder(facts) {
   }).join('<div class="pha">→</div>');
   return `<style>.phl{display:flex;flex-wrap:wrap;align-items:stretch;gap:4px}.ph{flex:1 1 110px;border-radius:12px;padding:10px;min-width:100px}.phn{font-weight:700;font-size:14px}.phd{font-size:12px;color:#6b6f80;margin:2px 0 6px}.phs{font-size:13px;font-weight:600}.pha{align-self:center;color:#b0b3c2;font-weight:700}@media(max-width:560px){.pha{display:none}}</style><div class="phl">${cells}</div><div class="sub" style="margin-top:6px">소리부터 문장까지, 한 단계씩 차근차근 올라가고 있어요.</div>`;
 }
+/** 잘하는 부분 근거 모으기 — 선생님이 '잘함'을 잘 안 눌러도 시험·숙제·출석·PAMUS 평가에서 칭찬거리를 찾아요 */
+export function strengthFacts(f) {
+  const out = [];
+  const W = f.period || {};
+  const span = W.unit === 'month' ? '이번 달' : W.unit === 'quarter' || W.unit === 'consult' ? '최근 석 달' : W.weeks === 1 ? '이번 주' : '이번 2주';
+  for (const k of f.test_kinds || []) {
+    if (k.avg == null || k.avg < 90) continue;
+    const nm = /voca|vocab|단어/i.test(k.kind) ? '단어 시험' : /final|monthly/i.test(k.kind) ? '책 마무리 시험' : /unit|weekly/i.test(k.kind) ? 'Unit 시험' : `${k.kind} 시험`;
+    out.push(`${nm} 평균이 ${k.avg}%예요. ${/단어/.test(nm) ? '새 단어를 꾸준히 정확하게 외워 오고 있어요.' : '배운 내용을 정확하게 이해하고 있다는 뜻이에요.'}`);
+  }
+  const hw = f.homework || {};
+  if (hw.rate != null && hw.rate >= 90 && (hw.done || 0) >= 3) out.push(hw.rate === 100 ? `${span} 숙제를 한 번도 빠짐없이 해 왔어요. 스스로 챙기는 습관이 잘 자리 잡고 있어요.` : `${span} 숙제를 거의 빠짐없이 해 왔어요(완료율 ${hw.rate}%). 꾸준함이 정말 좋아요.`);
+  const att = f.attendance || {};
+  if ((att.present || 0) >= 4 && !att.absent && !att.late) out.push(`${span} 수업에 한 번도 빠지거나 늦지 않았어요.`);
+  const p = f.pamus;
+  if (p) {
+    for (const sk of p.skills || []) {
+      if (sk.grade !== 'A' && sk.grade !== 'B') continue;
+      const c = (sk.chips || []).find((x) => String(x.grade || '').split(',').includes(sk.grade)) || (sk.chips || [])[0];
+      const d = c && String(c.diagnosis || '').split(/(?<=[.다요])\s+/)[0];
+      if (d) out.push(`${sk.label.split(' · ').pop()}: ${d}`);
+    }
+    for (const a of p.attitude || []) if (a.good > 0 && a.care === 0) { const c = (a.chips || []).find((x) => x.grade === '좋음'); if (c && c.diagnosis) out.push(c.diagnosis); }
+  }
+  return [...new Set(out)];
+}
 export function ruleWrite(f) {
   const w = f.period || 1;
   const j = (arr) => (arr || []).map((x) => `${dateShort(x.date)} ${x.text}`).filter(Boolean);
@@ -879,7 +906,7 @@ export function ruleWrite(f) {
   return {
     overview,
     concepts: '',
-    strengths: byCat(['매우 잘함', '잘함']).map((a) => `${a.name}: ${tl(a, ['매우 잘함', '잘함'])} 평가를 받았어요.`),
+    strengths: [...byCat(['매우 잘함', '잘함']).map((a) => `${a.name}: ${tl(a, ['매우 잘함', '잘함'])} 평가를 받았어요.`), ...strengthFacts(f)].slice(0, 4),
     growth: byCat(['향상 중']).map((a) => `${a.name}: ${tl(a, ['향상 중'])}에 이전보다 나아진 모습이 기록됐어요.`),
     practice: byCat(['반복 연습 필요']).map((a) => `${a.name}: ${tl(a, ['반복 연습 필요'])} — 수업에서 반복 연습을 이어 가고 있어요.`),
     weak_concepts: [...byCat(['개념 확인 필요']).map((a) => `${a.name}: ${tl(a, ['개념 확인 필요'])} — 개념을 다시 짚어 주고 있어요.`), ...j(f.notes?.weak)],
@@ -966,6 +993,9 @@ export function refineContent(c, f) {
   // 선생님 이름은 빼고 "선생님"으로
   const tname = String(f.teacher || '').trim();
   if (tname.length >= 2) for (const k of Object.keys(out)) { const fx = (t) => String(t).split(`${tname} 선생님`).join('선생님').split(tname).join('선생님'); out[k] = Array.isArray(out[k]) ? out[k].map(fx) : typeof out[k] === 'string' ? fx(out[k]) : out[k]; }
+  // 잘하는 부분이 비거나 1개뿐이면 기록에서 찾은 칭찬거리로 채워요
+  if (!Array.isArray(out.strengths)) out.strengths = [];
+  if (out.strengths.length < 2) out.strengths = [...out.strengths, ...strengthFacts(f)].slice(0, 3);
   // 칸은 그대로 두고, 같은·비슷한 문장이 다시 나오면 지워요 (다음 진도 이야기는 "다음 학습 예정" 칸을 먼저 살려요)
   const seen = [];
   const keep = (sent) => {
