@@ -1295,6 +1295,26 @@ export function toHaeyo(c) {
   }
   return out;
 }
+// 연습 단계(B·C·D) 영역 진단 뒤에 붙이는 '나아지고 있는 모습' 한 문장 (원장님 요청 2026-12-21)
+// 예) 철자를 자주 틀려요. → 소리 내어 읽고 천천히 써 보며 정확하게 쓰는 연습을 하는 중이에요.
+const GROW = {
+  Vocabulary: { CD: ['단어를 소리 내어 읽고 여러 번 써 보며 차근차근 익혀 가는 중이에요.', '틀린 단어를 다시 소리 내어 읽고 써 보며 꾸준히 외워 가는 중이에요.'], B: ['조금만 더 반복하면 스스로 정확하게 기억할 수 있을 거예요.', '지금처럼 꾸준히 복습하면 금방 탄탄해질 거예요.'] },
+  Grammar: { CD: ['예문을 여러 번 말하고 써 보며 규칙을 하나씩 익혀 가는 중이에요.', '쉬운 문장부터 다시 만들어 보며 차근차근 규칙을 잡아 가는 중이에요.'], B: ['조금만 더 연습하면 새 문장에도 스스로 적용할 수 있을 거예요.', '개념은 잘 잡혀 있어서 연습할수록 실수가 줄어들고 있어요.'] },
+  Reading: { CD: ['문장을 끊어 읽으며 차근차근 뜻을 잡아 가는 중이에요.', '소리 내어 천천히 읽으며 문장 구조를 익혀 가는 중이에요.'], B: ['조금만 더 읽기 연습을 하면 긴 문장도 스스로 이해할 수 있을 거예요.', '읽을수록 이해하는 속도가 점점 빨라지고 있어요.'] },
+  Writing: { CD: ['소리 내어 읽고 천천히 문장을 다시 써 보며 정확하게 쓰는 연습을 하는 중이에요.', '문장 틀을 보며 한 문장씩 차근차근 써 가는 연습을 하는 중이에요.'], B: ['조금만 더 다듬으면 혼자서도 정확한 문장을 쓸 수 있을 거예요.', '쓸수록 문장이 점점 자연스러워지고 있어요.'] },
+  Speaking: { CD: ['음원을 따라 소리 내어 연습하며 조금씩 자신감을 키워 가는 중이에요.', '짧은 문장부터 여러 번 따라 말하며 입에 붙여 가는 중이에요.'], B: ['조금만 더 연습하면 막힘없이 말할 수 있을 거예요.', '말할수록 발음과 억양이 점점 자연스러워지고 있어요.'] },
+  파닉스: { CD: ['소리를 하나씩 내어 보며 차근차근 익혀 가는 중이에요.', '배운 소리를 매일 소리 내어 읽으며 조금씩 익숙해지고 있어요.'], B: ['조금만 더 연습하면 처음 보는 단어도 스스로 읽을 수 있을 거예요.', '읽을 수 있는 단어가 점점 늘고 있어요.'] },
+  _: { CD: ['수업에서 차근차근 연습하며 조금씩 나아지고 있어요.'], B: ['조금만 더 연습하면 스스로 해낼 수 있을 거예요.'] },
+};
+const POSITIVE_END = /중이에요|하고 있어요|나아지|늘고 있|좋아지|성장|자연스러워지|줄어들고|거예요/;
+function growLine(d) {
+  const g = d.grade === 'B' ? 'B' : d.grade === 'C' || d.grade === 'D' ? 'CD' : '';
+  if (!g) return '';
+  const dom = String(d.label || '').split(' · ')[0];
+  const set = (GROW[dom] || GROW._)[g];
+  let h = 0; for (const ch of String(d.label || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return set[h % set.length];
+}
 function psHaeyo(ps) {
   if (!ps) return ps;
   // 한 영역에 문장이 줄줄이 붙으면 기계적으로 보여서 2문장까지, 같은 끝맺음은 바꿔서
@@ -1303,7 +1323,15 @@ function psHaeyo(ps) {
     if (ss.length === 2 && /필요해요\.?$/.test(ss[0]) && /연습이 필요해요\.?$/.test(ss[1])) ss[1] = ss[1].replace(/연습이 필요해요(\.?)$/, '연습도 함께 하고 있어요$1');
     return ss.join(' ');
   };
-  return { ...ps, diag: ps.diag.map((d) => ({ ...d, text: tidy(d.text) })), look: ps.look.map(haeyo), remedy: ps.remedy.map(haeyo), home: ps.home.map(haeyo) };
+  const withGrow = (d) => {
+    const t = tidy(d.text);
+    if (!t) return t;
+    const gl = growLine(d);
+    if (!gl || POSITIVE_END.test(t)) return t;
+    const first = t.split(/(?<=[요다]\.)\s+/)[0];
+    return `${first} ${gl}`;
+  };
+  return { ...ps, diag: ps.diag.map((d) => ({ ...d, text: withGrow(d) })), look: ps.look.map(haeyo), remedy: ps.remedy.map(haeyo), home: ps.home.map(haeyo) };
 }
 /** 한 칸(목록) 안에서 아이 이름은 처음 한 번만 — 매 줄 이름이 나오면 AI가 쓴 티가 나요 (원장님 요청) */
 export function nameOnce(lists, name) {
