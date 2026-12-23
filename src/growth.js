@@ -1047,7 +1047,7 @@ export function refineContent(c, f) {
 }
 
 /** 리포트에 보이는 가정 부탁 (직접 수정 화면에 미리 채워 두기용) */
-export function homeShown(facts, c) { return homeOf(facts, psHaeyo(pamusSections(facts.pamus, c))); }
+export function homeShown(facts, c) { return homeOf(facts, psHaeyo(pamusSections(facts.pamus, c), (facts.period && facts.period.to) || '')); }
 export function contentOf(r) {
   try { if (r.edited) return cleanContent(JSON.parse(r.edited)); } catch { /* */ }
   try { if (r.ai) { const f = JSON.parse(r.facts || 'null'); return refineContent(cleanContent(JSON.parse(r.ai)), f); } } catch { /* */ }
@@ -1111,7 +1111,7 @@ export function reportText(settings, facts, c, plan, ext, own = false) {
   sec(`${labelsOf(W).cur} 시험 결과`, (facts.tests || []).map((t) => `${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`));
   sec('전국 평균과 함께 보는 시험 결과', extTestLines(ext));
   sec('학습 성취도', c.overview);
-  const ps = psHaeyo(pamusSections(facts.pamus, c));
+  const ps = psHaeyo(pamusSections(facts.pamus, c), (facts.period && facts.period.to) || '');
   if (ps && ps.diag.length) sec('영역별 진단', pamusText(ps));
   else sec('영역별 학습 진단', (c.skills || []).map((x) => { const p = String(x).split('|'); return p.length >= 3 ? `${p[0]} (${p[1]} 단계): ${p.slice(2).join(' ')}` : x; }));
   if (ps) { sec('학습 모습', ps.look.join(' ')); sec('학원에서 하는 보완', ps.remedy); }
@@ -1298,24 +1298,25 @@ export function toHaeyo(c) {
 // 연습 단계(B·C·D) 영역 진단 뒤에 붙이는 '나아지고 있는 모습' 한 문장 (원장님 요청 2026-12-21)
 // 예) 철자를 자주 틀려요. → 소리 내어 읽고 천천히 써 보며 정확하게 쓰는 연습을 하는 중이에요.
 const GROW = {
-  Vocabulary: { CD: ['단어를 소리 내어 읽고 여러 번 써 보며 차근차근 익혀 가는 중이에요.', '틀린 단어를 다시 소리 내어 읽고 써 보며 꾸준히 외워 가는 중이에요.'], B: ['조금만 더 반복하면 스스로 정확하게 기억할 수 있을 거예요.', '지금처럼 꾸준히 복습하면 금방 탄탄해질 거예요.'] },
-  Grammar: { CD: ['예문을 여러 번 말하고 써 보며 규칙을 하나씩 익혀 가는 중이에요.', '쉬운 문장부터 다시 만들어 보며 차근차근 규칙을 잡아 가는 중이에요.'], B: ['조금만 더 연습하면 새 문장에도 스스로 적용할 수 있을 거예요.', '개념은 잘 잡혀 있어서 연습할수록 실수가 줄어들고 있어요.'] },
-  Reading: { CD: ['문장을 끊어 읽으며 차근차근 뜻을 잡아 가는 중이에요.', '소리 내어 천천히 읽으며 문장 구조를 익혀 가는 중이에요.'], B: ['조금만 더 읽기 연습을 하면 긴 문장도 스스로 이해할 수 있을 거예요.', '읽을수록 이해하는 속도가 점점 빨라지고 있어요.'] },
-  Writing: { CD: ['소리 내어 읽고 천천히 문장을 다시 써 보며 정확하게 쓰는 연습을 하는 중이에요.', '문장 틀을 보며 한 문장씩 차근차근 써 가는 연습을 하는 중이에요.'], B: ['조금만 더 다듬으면 혼자서도 정확한 문장을 쓸 수 있을 거예요.', '쓸수록 문장이 점점 자연스러워지고 있어요.'] },
-  Speaking: { CD: ['음원을 따라 소리 내어 연습하며 조금씩 자신감을 키워 가는 중이에요.', '짧은 문장부터 여러 번 따라 말하며 입에 붙여 가는 중이에요.'], B: ['조금만 더 연습하면 막힘없이 말할 수 있을 거예요.', '말할수록 발음과 억양이 점점 자연스러워지고 있어요.'] },
-  파닉스: { CD: ['소리를 하나씩 내어 보며 차근차근 익혀 가는 중이에요.', '배운 소리를 매일 소리 내어 읽으며 조금씩 익숙해지고 있어요.'], B: ['조금만 더 연습하면 처음 보는 단어도 스스로 읽을 수 있을 거예요.', '읽을 수 있는 단어가 점점 늘고 있어요.'] },
+  Vocabulary: { CD: ['단어를 소리 내어 읽고 여러 번 써 보며 차근차근 익혀 가는 중이에요.', '틀린 단어를 다시 소리 내어 읽고 써 보며 꾸준히 외워 가는 중이에요.', '자주 헷갈리는 단어를 짧게 자주 복습하며 하나씩 익혀 가고 있어요.'], B: ['조금만 더 반복하면 스스로 정확하게 기억할 수 있을 거예요.', '지금처럼 꾸준히 복습하면 금방 탄탄해질 거예요.', '외운 단어가 하나둘 쌓이며 점점 자신감이 붙고 있어요.'] },
+  Grammar: { CD: ['예문을 여러 번 말하고 써 보며 규칙을 하나씩 익혀 가는 중이에요.', '쉬운 문장부터 다시 만들어 보며 차근차근 규칙을 잡아 가는 중이에요.', '틀린 문장을 다시 고쳐 써 보며 규칙을 몸에 익혀 가는 중이에요.'], B: ['조금만 더 연습하면 새 문장에도 스스로 적용할 수 있을 거예요.', '개념은 잘 잡혀 있어서 연습할수록 실수가 줄어들고 있어요.', '예문을 바꿔 써 볼수록 규칙을 더 정확하게 쓰고 있어요.'] },
+  Reading: { CD: ['문장을 끊어 읽으며 차근차근 뜻을 잡아 가는 중이에요.', '소리 내어 천천히 읽으며 문장 구조를 익혀 가는 중이에요.', '모르는 단어를 먼저 익히고 다시 읽으며 이해하는 힘을 키워 가는 중이에요.'], B: ['조금만 더 읽기 연습을 하면 긴 문장도 스스로 이해할 수 있을 거예요.', '읽을수록 이해하는 속도가 점점 빨라지고 있어요.', '한 번 더 읽을 때마다 내용을 더 정확하게 잡아 가고 있어요.'] },
+  Writing: { CD: ['소리 내어 읽고 천천히 문장을 다시 써 보며 정확하게 쓰는 연습을 하는 중이에요.', '문장 틀을 보며 한 문장씩 차근차근 써 가는 연습을 하는 중이에요.', '첨삭받은 문장을 다시 고쳐 쓰며 조금씩 정확해지고 있어요.'], B: ['조금만 더 다듬으면 혼자서도 정확한 문장을 쓸 수 있을 거예요.', '쓸수록 문장이 점점 자연스러워지고 있어요.', '고쳐 쓸 때마다 실수가 하나씩 줄어들고 있어요.'] },
+  Speaking: { CD: ['음원을 따라 소리 내어 연습하며 조금씩 자신감을 키워 가는 중이에요.', '짧은 문장부터 여러 번 따라 말하며 입에 붙여 가는 중이에요.', '자신 있게 소리 내어 말해 보며 조금씩 익숙해지고 있어요.'], B: ['조금만 더 연습하면 막힘없이 말할 수 있을 거예요.', '말할수록 발음과 억양이 점점 자연스러워지고 있어요.', '연습할 때마다 한층 더 자신 있게 말하고 있어요.'] },
+  파닉스: { CD: ['소리를 하나씩 내어 보며 차근차근 익혀 가는 중이에요.', '배운 소리를 매일 소리 내어 읽으며 조금씩 익숙해지고 있어요.', '헷갈리는 소리를 짝지어 연습하며 하나씩 구분해 가는 중이에요.'], B: ['조금만 더 연습하면 처음 보는 단어도 스스로 읽을 수 있을 거예요.', '읽을 수 있는 단어가 점점 늘고 있어요.', '소리를 붙여 읽는 속도가 점점 빨라지고 있어요.'] },
   _: { CD: ['수업에서 차근차근 연습하며 조금씩 나아지고 있어요.'], B: ['조금만 더 연습하면 스스로 해낼 수 있을 거예요.'] },
 };
 const POSITIVE_END = /중이에요|하고 있어요|나아지|늘고 있|좋아지|성장|자연스러워지|줄어들고|거예요|노력|기특|용기|적극|즐겨|성실|꼼꼼|자라고|생겼|시작했|훈련|좋아요|잘 찾|잘 파악|잘 짐작|해내는 힘/;
-function growLine(d) {
+function growLine(d, when = '') {
   const g = d.grade === 'B' ? 'B' : d.grade === 'C' || d.grade === 'D' ? 'CD' : '';
   if (!g) return '';
   const dom = String(d.label || '').split(' · ')[0];
   const set = (GROW[dom] || GROW._)[g];
-  let h = 0; for (const ch of String(d.label || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  // 리포트 기간마다 돌아가며 다른 문장 (2주마다 같은 말이 반복되지 않게)
+  let h = 0; for (const ch of `${d.label || ''}|${when}`) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return set[h % set.length];
 }
-function psHaeyo(ps) {
+function psHaeyo(ps, when = '') {
   if (!ps) return ps;
   // 한 영역에 문장이 줄줄이 붙으면 기계적으로 보여서 2문장까지, 같은 끝맺음은 바꿔서
   const tidy = (t) => {
@@ -1326,7 +1327,7 @@ function psHaeyo(ps) {
   const withGrow = (d) => {
     const t = tidy(d.text);
     if (!t) return t;
-    const gl = growLine(d);
+    const gl = growLine(d, when);
     if (!gl || POSITIVE_END.test(t)) return t;
     const first = t.split(/(?<=[요다]\.)\s+/)[0];
     return `${first} ${gl}`;
@@ -1376,7 +1377,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
   const wsrc = opts.workSrc || ((w) => `/r/${esc(r.token)}/w/${esc(w.token)}`);
   const works = (opts.works || []).length ? `<div class="works">${opts.works.map((w) => `<figure class="work"><a href="${wsrc(w)}" target="_blank" rel="noopener"><img src="${wsrc(w)}" loading="lazy" alt="${esc(typeLabel(w.type))}"></a><figcaption><div class="wt">${esc(dateShort(w.date))} · ${esc(typeLabel(w.type))}</div>${w.comment ? `<p>${esc(w.comment)}</p>` : ''}</figcaption></figure>`).join('')}</div>` : '';
-  const ps = psHaeyo(pamusSections(facts.pamus, c));
+  const ps = psHaeyo(pamusSections(facts.pamus, c), (facts.period && facts.period.to) || '');
   const look = ps && ps.look.length ? p(ps.look.join(' ')) : '';
   if (ps) { const [r, d, pl] = nameOnce([ps.remedy, c.academy_done, c.academy_plan], facts.student); ps.remedy = r; c.academy_done = d; c.academy_plan = pl; }
   const academy2 = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
