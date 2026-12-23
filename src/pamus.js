@@ -5,6 +5,7 @@ import { kstNow, dateShort } from './util.js';
 import { PAMUS_SEED_V2 } from './pamus-seed2.js';
 import { PAMUS_SEED_V3 } from './pamus-seed3.js';
 import { PAMUS_SEED_V4 } from './pamus-seed4.js';
+import { PAMUS_SEED_V5 } from './pamus-seed5.js';
 import { HOLIC_V2 } from './pamus-holic2.js';
 import { PAMUS_SEED } from './pamus-seed.js';
 
@@ -279,6 +280,7 @@ export async function pamusOnce(env) {
   await seedMore(env, 'pamus_seed_v3', PAMUS_SEED_V3, false);
   await holicGroups(env);
   await seedMore(env, 'pamus_seed_v4', PAMUS_SEED_V4, true);
+  await seedMore(env, 'pamus_seed_v5', PAMUS_SEED_V5, true);
   // 원장님이 엑셀로 고친 영어홀릭 등급·문장 적용 (칩 이름으로 찾기)
   if (!(await env.DB.prepare("SELECT v FROM settings WHERE k = 'pamus_holic_v2'").first())) {
     const stamp = kstNow().stamp;
