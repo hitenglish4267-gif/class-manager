@@ -100,6 +100,17 @@ export async function runSchedule(env, nowMs = Date.now()) {
   await run(env, "UPDATE messages SET status = 'failed', error = '보내는 중 멈췄어요. 다시 보내 주세요', lock_at = NULL WHERE status = 'sending' AND lock_at < ?", nowMs - 10 * 60 * 1000);
 
   const mins = hmToMin(now.hm);
+  // 일간 알림톡: 반 시간대별로 정한 시간마다 그때까지의 기록으로 미리 만들어 두기 (안 보낸 메시지는 최신 기록으로 다시 채워져요)
+  const slots = String(sch.daily_slots || '').split(/[,\s]+/).filter((t) => /^\d{1,2}:\d{2}$/.test(t));
+  for (const t of slots) {
+    if (mins >= hmToMin(t) && mins < hmToMin(t) + 60 && await claimJob(env, `daily-${t}`, now.date)) {
+      try {
+        await generate(env, 'daily', now.date, { settings });
+        if (sch.missing_on) await generate(env, 'missing', now.date, { settings });
+      } catch (e) { console.error('daily slot', t, e); await run(env, 'DELETE FROM jobs WHERE job = ? AND date = ?', `daily-${t}`, now.date); }
+      break;
+    }
+  }
   if (mins >= hmToMin(sch.preview) && await claimJob(env, 'preview', now.date)) {
     await makePreviews(env, settings, now);
   }

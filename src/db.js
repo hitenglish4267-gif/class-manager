@@ -177,6 +177,8 @@ export const DEFAULT_SETTINGS = {
   reasons: ['결석', '보강', '결강', '미작성'],
   schedule: {
     preview: '20:00', send: '20:30', auto_send: false,
+    // 일간 알림톡을 반 시간대별로 미리 만들어 두는 시간 (2:10반→16:00, 3:10반→17:00, 4:10반→18:00, 5:10반→18:45, 이후→19:20) 원장님 요청 2026-12-25
+    daily_slots: '16:00, 17:00, 18:00, 18:45, 19:20',
     weekly_on: true, weekly_day: 5, weekly_auto: false, weekly_exclude_today: true,
     monthly_on: true, monthly_auto: false,
     missing_on: true, missing_auto: false, missing_target: 'missing',
