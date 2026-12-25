@@ -599,6 +599,7 @@ function secSchedule() {
         [['sample', '종류별 1건씩 (추천)'], ['all', '보낸 것 전부'], ['off', '받지 않기']].map(([v, l]) => h('option', { value: v, selected: pol.copy === v }, l)))),
     h('div', { class: 'tiny muted mt-s' }, '학부모님이 받은 문구 그대로 원장님 휴대폰(학원 정보의 "원장님 휴대폰")으로도 보내요. 사본도 알림톡 1건 요금(약 14원)이 들고 하루 한도에 포함돼요. 보낸 문구는 메시지 → "보낸 내역"에서도 모두 볼 수 있어요.'));
   return section('schedule', '발송 일정', polBox,
+    field('반 시간대별 미리 만들기', h('input', { class: 'input', value: s.daily_slots || '', placeholder: '16:00, 17:00, 18:00, 18:45, 19:20', onchange: (e) => { s.daily_slots = e.target.value; save(); } }), '이 시간마다 그때까지 쓴 수업 기록으로 일간 알림톡을 미리 만들어 둬요 (2:10반 4시, 3:10반 5시, 4:10반 6시, 5:10반 6:45, 이후 7:20). 쉼표로 구분'),
     h('div', { class: 'grid2' }, field('미리보기 만드는 시간', time('preview'), '이 시간에 그날 기록으로 메시지를 만들어요'), field('자동 발송 시간', time('send'), '그 전까지 문구를 고치거나 체크를 풀 수 있어요')),
     h('div', { class: 'stack mt' }, sw('auto_send', '일간 리포트 자동 발송 (체크된 메시지만)')),
     h('div', { class: 'sec-title' }, '미제출 알림'),
