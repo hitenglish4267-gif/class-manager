@@ -717,7 +717,7 @@ function secGrowth() {
   const save = () => { setSetting('growth', { ...g }); S.meta.growth = { ...g }; };
   const sw = (key, label) => h('label', { class: 'switch' }, h('input', { type: 'checkbox', checked: !!g[key], onchange: (ev) => { g[key] = ev.target.checked; save(); } }), label);
   const time = (key) => h('input', { class: 'input', type: 'time', value: g[key], step: 600, onchange: (ev) => { g[key] = ev.target.value; save(); } });
-  const MODELS = [['@cf/google/gemma-4-26b-a4b-it', 'Gemma 4 26B (추천 · 무료 사용량 안에서 가장 많이)'], ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'Llama 3.3 70B (무료 사용량을 빨리 씀)'], ['@cf/qwen/qwen3-30b-a3b-fp8', 'Qwen3 30B']];
+  const MODELS = [['@cf/google/gemma-4-26b-a4b-it', 'Gemma 4 26B (추천 · 무료 사용량 안에서 가장 많이)'], ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', 'Llama 3.3 70B (무료 사용량을 빨리 씀)']];
   return section('growth', '주간 성장 리포트 (AI)',
     A.ai ? h('div', { class: 'note ok small' }, 'Cloudflare Workers AI가 연결되어 있어요. 무료 사용량(하루 1만 뉴런) 안에서 써요.')
       : h('div', { class: 'note warn small' }, 'Workers AI가 아직 연결되지 않았어요. 새 버전이 배포되면 자동으로 연결돼요. 그 전까지는 AI 없이 기록만으로 정리하고 "AI 미사용"으로 표시해요.'),
