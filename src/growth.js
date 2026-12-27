@@ -29,7 +29,7 @@ export const EVAL_MARKS = [
 const MARK = new Map(EVAL_MARKS.map((m) => [m.id, m]));
 const POSITIVE = new Set(['vg', 'g', 'up']);
 
-const FALLBACK_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/qwen/qwen3-30b-a3b-fp8'];
+const FALLBACK_MODELS = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it']; // qwen3-30b는 2026-11-20에 서비스 종료
 
 export const NOTE_FIELDS = [
   ['done', '실제 완료한 진도'],
