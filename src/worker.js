@@ -21,6 +21,13 @@ export default {
     const version = versionOf(env);
     try {
       await ensureSchema(env);
+      // 성장 리포트 진행 상황 (이름 없이 숫자만) — 원장님 대신 진행 상황을 확인하려고
+      if (url.pathname === '/status/growth') {
+        const rows = await all(env, "SELECT ref, status, source, COUNT(*) AS n, MAX(updated_at) AS last, SUM(CASE WHEN error != '' THEN 1 ELSE 0 END) AS err FROM reports WHERE kind = 'weekly' AND ref >= date('now', '-20 day') GROUP BY ref, status, source ORDER BY ref DESC");
+        const jobs = await all(env, "SELECT job, date FROM jobs WHERE job LIKE 'growth-gen-%' AND date >= date('now', '-20 day') ORDER BY date DESC, job");
+        const errs = await all(env, "SELECT substr(error, 1, 120) AS e, COUNT(*) AS n FROM reports WHERE kind = 'weekly' AND ref >= date('now', '-20 day') AND error != '' GROUP BY e ORDER BY n DESC LIMIT 5");
+        return json({ version, now: kstNow().stamp, rows, jobs, errs });
+      }
       if (url.pathname.startsWith('/api/')) return await handleApi(request, env, ctx, url, version);
       let m;
       if ((m = url.pathname.match(/^\/m\/([A-Za-z0-9]+)$/))) return await serveMedia(env, ctx, m[1], request);
