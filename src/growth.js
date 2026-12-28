@@ -143,7 +143,7 @@ export async function planFor(env, studentId, rkind, ref, settings) {
   if (!st || !st.class_id || st.solo) return null; // 개별 진도 학생은 반 계획을 붙이지 않아요 (다른 책을 써서)
   const row = await first(env, 'SELECT fields FROM class_plans WHERE class_id = ? AND kind = ? AND ref = ?', st.class_id, mk, ref).catch(() => null);
   let f = null;
-  if (row) { try { f = JSON.parse(row.fields || '{}'); } catch { f = null; } }
+  if (row) { try { f = JSON.parse(row.fields || '{}'); if (f) f._saved = true; } catch { f = null; } }
   // 직접 적은 계획이 없으면 진도표·오늘 수업 기록으로 자동
   if (!f) {
     try { f = await autoPlan(env, st.class_id, periodOfKind(settings || await getSettings(env), rkind, ref)); } catch { f = null; }
@@ -968,6 +968,7 @@ export async function processQueue(env, opts = {}) {
     try {
       const plan = await planFor(env, r.student_id, r.kind, r.ref, settings);
       if (plan) facts.plan = plan;
+      if (plan && plan._saved) facts.next_plan = ''; // 원장님이 반 계획을 직접 적었으면 진도표의 '다음 차시'(예: 다른 교재)는 쓰지 않아요
       // 지난 리포트 표현 (이번엔 다르게 쓰도록)
       const prevRow = await first(env, 'SELECT ai, edited, facts FROM reports WHERE student_id = ? AND kind = ? AND ref < ? AND status = \'ready\' ORDER BY ref DESC LIMIT 1', r.student_id, r.kind, r.ref).catch(() => null);
       const pc = prevRow ? contentOf(prevRow) : null;
