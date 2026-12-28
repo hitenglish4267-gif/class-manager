@@ -33,7 +33,7 @@ export function homeOf(facts, ps) {
   if (ps && ps.home && ps.home.length) return ps.home;
   const hw = facts.homework || {};
   const seed = seedOf(facts.student) + periodIdx(facts.period && facts.period.from);
-  const vocaWeak = (facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && t.result === '재시험');
+  const vocaWeak = (facts.tests || []).some((t) => /voca|vocab|단어/i.test(t.kind) && (t.result === '재시험' || t.result === '준비 못 해 미응시'));
   return pickHome(facts.age, seed, { hwCare: hw.rate != null && hw.rate < 100, vocaWeak, weak: false });
 }
 /** 가정 부탁 (원장님 방침): 집에서는 배운 내용 떠올리기·학습 내용 점검을 시키지 않아요.

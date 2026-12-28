@@ -268,7 +268,7 @@ function testSummary(rows) {
   for (const [kind, arr] of byKind) {
     const scored = arr.filter((t) => t.correct != null && t.total);
     const avg = scored.length ? Math.round(scored.reduce((a, t) => a + (t.correct / t.total) * 100, 0) / scored.length) : null;
-    kinds.push({ kind, count: arr.length, avg, retests: arr.filter((t) => t.result === 'retest').length });
+    kinds.push({ kind, count: arr.length, avg, retests: arr.filter((t) => t.result === 'retest').length, nostudy: arr.filter((t) => t.result === 'nostudy').length });
   }
   return kinds;
 }
@@ -321,7 +321,7 @@ export function buildFacts(settings, s, cur, prev, period) {
 
   const testsNow = (cur.tests.get(s.id) || []).filter((t) => t.correct != null || t.result).map((t) => ({
     date: t.date, kind: t.kind, score: t.correct != null && t.total ? `${fmt(t.correct)}/${fmt(t.total)}` : t.correct != null ? `${fmt(t.correct)}점` : '',
-    pct: t.correct != null && t.total ? Math.round((t.correct / t.total) * 100) : null, result: t.result === 'good' ? '통과' : t.result === 'retest' ? '재시험' : '',
+    pct: t.correct != null && t.total ? Math.round((t.correct / t.total) * 100) : null, result: t.result === 'good' ? '통과' : t.result === 'retest' ? '재시험' : t.result === 'nostudy' ? '준비 못 해 미응시' : '',
   }));
   const tNow = testSummary(cur.tests.get(s.id));
   const tPrev = testSummary(prev.tests.get(s.id));
@@ -379,7 +379,7 @@ export function buildFacts(settings, s, cur, prev, period) {
     works: ((cur.works && cur.works.get(s.id)) || []).map((w) => ({ date: w.date, type: typeLabel(w.type), comment: String(w.comment).trim() })),
     age: ageOf(s.pamus_age, s.pamus_track),
     phonics: s.pamus_track === 'phonics' || /파닉스|사운드\s*닥터/i.test(`${s.class_name || ''} ${s.c_course || ''} ${s.s_course || ''}`),
-    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), name: s.name, from: period.from, hwRate: pct(cnt.done, hwTotal), vocaRetest: (cur.tests.get(s.id) || []).some((t) => isVoca(t.kind) && t.result === 'retest') }) : null,
+    pamus: cur.pamus && cur.chipMap ? pamusFacts(cur.pamus.grades.get(s.id), prev.pamus && prev.pamus.grades.get(s.id), cur.chipMap, cur.pamus.styles.get(s.id), { age: ageOf(s.pamus_age, s.pamus_track), name: s.name, from: period.from, hwRate: pct(cnt.done, hwTotal), vocaRetest: (cur.tests.get(s.id) || []).some((t) => isVoca(t.kind) && (t.result === 'retest' || t.result === 'nostudy')) }) : null,
   };
 }
 
@@ -594,7 +594,7 @@ export function briefFor(f) {
   if (f.tests?.length) {
     add('시험:');
     for (const t of f.tests) add(`- ${dateShort(t.date)} ${t.kind} ${t.score}${t.result ? ` (${t.result})` : ''}`);
-    for (const k of f.test_kinds || []) add(`- ${k.kind} 평균 ${k.avg ?? '-'}%${k.prevAvg != null ? ` (${prevWord(w)} ${k.prevAvg}%, 변화 ${k.change >= 0 ? '+' : ''}${k.change}%p)` : ''}${k.retests ? `, 재시험 ${k.retests}회` : ''}`);
+    for (const k of f.test_kinds || []) add(`- ${k.kind} 평균 ${k.avg ?? '-'}%${k.prevAvg != null ? ` (${prevWord(w)} ${k.prevAvg}%, 변화 ${k.change >= 0 ? '+' : ''}${k.change}%p)` : ''}${k.retests ? `, 재시험 ${k.retests}회` : ''}${k.nostudy ? `, 공부를 안 해 와서 못 본 날 ${k.nostudy}회(꾸짖지 말고 미리 외워 오도록 부탁하는 말투로)` : ''}`);
     if ((f.test_kinds || []).some((k) => k.change != null && k.change < 0)) add(`(점수가 지난 기간보다 낮아진 시험이 있어요. 학부모 글에서 '떨어졌다·하락' 같은 말은 쓰지 말고, 조금 낮아진 것은 그날 컨디션이나 새 학습 방식에 적응하는 과정 정도로 가볍게, 크게(10점 이상) 낮아진 것은 숫자 차이 없이 지금 점수와 앞으로의 계획 위주로 부드럽게 써 주세요.${(f.new_books || []).length ? ` 이번 기간에 새 교재(${f.new_books.join(', ')})를 시작해 처음 배우는 내용이 많았다는 점을 자연스럽게 알려 주세요.` : ''})`);
   }
   for (const r of f.retests || []) add(`- 재시험 기록 ${dateShort(r.date)}: ${r.text}`);

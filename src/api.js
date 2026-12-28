@@ -333,7 +333,7 @@ async function saveRecord(env, me, body, ctx) {
         if (!kind) continue;
         const num = (v) => (v === '' || v == null || isNaN(Number(v)) ? null : Number(v));
         stmts.push(env.DB.prepare('INSERT OR REPLACE INTO tests (date, student_id, kind, correct, total, result, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-          .bind(date, Number(s.id), kind, num(t.correct), num(t.total), ['good', 'retest'].includes(t.result) ? t.result : '', stamp));
+          .bind(date, Number(s.id), kind, t.result === 'nostudy' ? null : num(t.correct), num(t.total), ['good', 'retest', 'nostudy'].includes(t.result) ? t.result : '', stamp));
       }
     }
   }
