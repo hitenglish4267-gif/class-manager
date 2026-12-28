@@ -43,3 +43,76 @@ export function haeyo(text) {
   });
   return t;
 }
+
+// ── 리포트 문장 다듬기 (원장님 요청 2026-12-28) ──
+// 1) AI가 섞어 쓰는 엉뚱한 글자(한자·일본어·러시아어 등)와 뜬금없는 영어 단어 빼기
+// 2) "도와줄게요" 같은 AI 말투를 선생님 말투("꼼꼼히 지도할게요", "꼼꼼히 관리하고 챙길게요")로
+const FOREIGN = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF\u3040-\u30FF\u0400-\u04FF\u0E00-\u0E7F\u0600-\u06FF\u0590-\u05FF]+/g;
+const KEEP_EN = new Set(('vocabulary unit final test retest day lesson achievement pattern i-pattern reading writing speaking grammar story keywords comprehension syntax '
+  + 'workbook daily check up 4cc pamus ok q&a a b c d s v o c m sight word words phonics power voca stella prestella silverstella interstella holic').split(' '));
+export function allowWords(facts) {
+  const set = new Set();
+  try { for (const w of JSON.stringify(facts || {}).match(/[A-Za-z][A-Za-z'\-]*/g) || []) set.add(w.toLowerCase()); } catch { /* */ }
+  return set;
+}
+const PROMISE = [
+  [/(꼼꼼히\s*)?도와\s*(줄|드릴)\s*게요/g, '꼼꼼히 지도할게요'],
+  [/(꼼꼼히\s*)?도와\s*(주|드리)겠습니다/g, '꼼꼼히 지도하겠습니다'],
+  [/(꼼꼼히\s*)?도와\s*(줄|드릴)\s*거예요/g, '꼼꼼히 지도할 거예요'],
+  [/(꼼꼼히\s*)?도와\s*(주|드리)고\s*있(어요|습니다)/g, '꼼꼼히 지도하고 있$3'],
+  [/(꼼꼼히\s*)?도울게요/g, '꼼꼼히 지도할게요'],
+  [/(꼼꼼히\s*)?돕겠습니다/g, '꼼꼼히 지도하겠습니다'],
+  [/도움을\s*(줄|드릴)\s*게요/g, '더 꼼꼼히 관리하고 챙길게요'],
+  [/도움을\s*(주|드리)겠습니다/g, '더 꼼꼼히 관리하고 챙기겠습니다'],
+];
+export function tidyText(text, allow) {
+  let t = String(text ?? '');
+  if (!t) return t;
+  t = memoSentence(t);
+  for (const [re, to] of PROMISE) t = t.replace(re, to);
+  if (FOREIGN.test(t)) {
+    FOREIGN.lastIndex = 0;
+    // 다른 나라 글자가 섞인 문장은 빼요 (그 문장 하나뿐이면 글자만 빼요)
+    const sents = t.split(/(?<=[.!?])\s+/);
+    const ok = sents.filter((x) => !new RegExp(FOREIGN.source).test(x));
+    t = (ok.length ? ok.join(' ') : t).replace(FOREIGN, '');
+  }
+  if (allow && /[가-힣]/.test(t)) {
+    // 한국어 문장 속 영어 단어: 교재·진도·시험 기록에 나온 말이거나 정해 둔 말만 남겨요
+    const bad = (w) => !KEEP_EN.has(w.toLowerCase()) && !allow.has(w.toLowerCase()) && /^[a-z]/.test(w) && w.length >= 3;
+    const sents = t.split(/(?<=[.!?。])\s+/);
+    const keep = sents.filter((s) => !(s.match(/[A-Za-z][A-Za-z'\-]*/g) || []).some((w) => bad(w) && new RegExp(`${w}[가-힣]`).test(s)));
+    t = (keep.length ? keep : sents).join(' ');
+    t = t.replace(/[A-Za-z][A-Za-z'\-]*/g, (w) => (bad(w) ? '' : w));
+  }
+  return t.replace(/\(\s*\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
+}
+
+// 선생님이 메모를 "발표 잘함, 단어 틀림, 일기 씀"처럼 줄여 써도 문장으로 풀기 (원장님 요청 2026-12-28)
+const NOUN_EUM = new Set(['마음', '처음', '다음', '이름', '지금', '조금', '모음', '웃음', '울음', '걸음', '믿음', '질문', '얼음', '느낌']);
+const ENDS = { 함: '했어요', 됨: '됐어요', 옴: '왔어요', 봄: '봤어요', 줌: '줬어요', 씀: '썼어요', 림: '렸어요', 김: '겼어요', 짐: '졌어요', 움: '웠어요', 킴: '켰어요', 임: '였어요', 냄: '냈어요', 챔: '챘어요', 깸: '깼어요', 셈: '셌어요' };
+function memoWord(w) {
+  if (/[요다]$/.test(w)) return null;
+  const last = w.slice(-1);
+  if (ENDS[last]) return w.slice(0, -1) + ENDS[last];
+  if (last === '음' && w.length >= 2 && !NOUN_EUM.has(w)) {
+    const stem = w.slice(0, -1);
+    const c = stem.charCodeAt(stem.length - 1) - 0xac00;
+    if (c < 0 || c > 11171) return null;
+    const v = Math.floor((c % 588) / 28); // 0 ㅏ, 8 ㅗ
+    return stem + (v === 0 || v === 8 ? '았어요' : '었어요');
+  }
+  return null;
+}
+export function memoSentence(text) {
+  const t = String(text ?? '');
+  if (!/[함됨옴봄줌씀림김짐움킴임냄음](\s*[,.·\n/]|\s*$)/.test(t)) return t;
+  return t.split(/\s*[,·\n/]\s*|(?<=[함됨옴봄줌씀림김짐움킴임냄음])\.\s*/).map((cl) => {
+    const c = cl.trim();
+    if (!c) return '';
+    const m = c.match(/([가-힣]+)$/);
+    const conv = m ? memoWord(m[1]) : null;
+    const s = conv ? c.slice(0, c.length - m[1].length) + conv : c;
+    return /[.!?]$/.test(s) ? s : `${s}.`;
+  }).filter(Boolean).join(' ');
+}
