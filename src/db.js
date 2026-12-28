@@ -65,6 +65,10 @@ const MIGRATIONS = [
   // 학원증 바코드 번호 (숙제 앱과 같은 6자리 번호)
   "ALTER TABLE students ADD COLUMN card_no TEXT DEFAULT ''",
   // 학원증 스캔 기록 (등원·하원·숙제 확인) — 출결 알림은 보내지 않아요
+  // 리딩 리포트 (원서 한 권 끝날 때마다)
+  'CREATE TABLE IF NOT EXISTS reading_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, token TEXT, student_id INTEGER, data TEXT, teacher_id INTEGER, created_at TEXT, updated_at TEXT, viewed_at TEXT, fails INTEGER DEFAULT 0, fail_at INTEGER DEFAULT 0)',
+  'CREATE INDEX IF NOT EXISTS reading_student ON reading_reports(student_id)',
+  'CREATE INDEX IF NOT EXISTS reading_token ON reading_reports(token)',
   'CREATE TABLE IF NOT EXISTS scans (date TEXT, student_id INTEGER, kind TEXT, at TEXT, hw TEXT DEFAULT \'\', by_name TEXT DEFAULT \'\', created_at TEXT, PRIMARY KEY(date, student_id, kind))',
 ];
 

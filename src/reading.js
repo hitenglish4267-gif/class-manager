@@ -1,0 +1,189 @@
+// 리딩 리포트: 원서 한 권을 끝낼 때마다 쓰는 한 장짜리 리포트 (A4 인쇄 + 학부모 링크 /rr/코드)
+
+import { all, first, run, getSettings } from './db.js';
+import { bad, HttpError, randomToken, kstNow } from './util.js';
+import { SERIES, STEPS, lexileOf, nextBookOf, findBook } from './reading-books.js';
+
+export const RATING_ROWS = [
+  ['vocab', '단어 익히기'], ['read', '소리 내어 읽기'], ['understand', '내용 이해'], ['write', '문장 쓰기'], ['attitude', '숙제 · 수업 태도'],
+];
+export const RATING_LEVELS = ['보통', '잘함', '매우 잘함'];
+export const HOME_TIPS = ['하루 5분, 읽은 책을 소리 내어 다시 읽기', '외운 단어로 짧은 문장 하나 말해 보기', '틀려도 끝까지 들어 주고 칭찬하기'];
+
+const TXT = (v, n) => String(v ?? '').trim().slice(0, n);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function clean(body) {
+  const d = body && typeof body === 'object' ? body : {};
+  const ratings = {};
+  for (const [k] of RATING_ROWS) { const v = Number(d.ratings && d.ratings[k]); if ([1, 2, 3].includes(v)) ratings[k] = v; }
+  const series = SERIES.some((s) => s.id === d.series) ? d.series : '';
+  const step = Number(d.step);
+  return {
+    series, book: TXT(d.book, 80), lexile: TXT(d.lexile, 30), step: step >= 1 && step <= 5 ? step : (series ? SERIES.find((s) => s.id === series).step : 0),
+    from: /^\d{4}-\d{2}-\d{2}$/.test(String(d.from || '')) ? d.from : '', to: /^\d{4}-\d{2}-\d{2}$/.test(String(d.to || '')) ? d.to : '',
+    words: TXT(d.words, 200), grammar: TXT(d.grammar, 200), writing: TXT(d.writing, 200), ratings,
+    hq: TXT(d.hq, 200), ha: TXT(d.ha, 300), comment: TXT(d.comment, 500), next_book: TXT(d.next_book, 80), goal: TXT(d.goal, 120),
+  };
+}
+
+// ───────── 앱 화면용 ─────────
+export function readingBooks() {
+  return { series: SERIES, steps: STEPS, ratingRows: RATING_ROWS, levels: RATING_LEVELS };
+}
+export async function readingList(env, studentId) {
+  const rows = await all(env, 'SELECT id, token, data, created_at, updated_at, viewed_at FROM reading_reports WHERE student_id = ? ORDER BY id DESC LIMIT 50', Number(studentId));
+  return rows.map((r) => ({ ...r, data: JSON.parse(r.data || '{}') }));
+}
+export async function readingSave(env, me, body) {
+  const sid = Number(body.student_id);
+  const now = kstNow().stamp;
+  if (body.delete) { await run(env, 'DELETE FROM reading_reports WHERE id = ? AND student_id = ?', Number(body.id), sid); return { ok: true }; }
+  const d = clean(body.data);
+  if (!d.book) throw bad('읽은 책을 골라 주세요');
+  if (!d.lexile && d.series) d.lexile = lexileOf(d.series, d.book).text;
+  if (!d.next_book && d.series) d.next_book = nextBookOf(d.series, d.book);
+  if (body.id) {
+    const r = await first(env, 'SELECT id, token FROM reading_reports WHERE id = ? AND student_id = ?', Number(body.id), sid);
+    if (!r) throw bad('리포트를 찾을 수 없어요');
+    await run(env, 'UPDATE reading_reports SET data = ?, teacher_id = ?, updated_at = ? WHERE id = ?', JSON.stringify(d), me.id || null, now, r.id);
+    return { ok: true, id: r.id, token: r.token, data: d };
+  }
+  const token = randomToken(20).replace(/[^A-Za-z0-9]/g, '').slice(0, 20) || String(Date.now());
+  const res = await run(env, 'INSERT INTO reading_reports (token, student_id, data, teacher_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', token, sid, JSON.stringify(d), me.id || null, now, now);
+  return { ok: true, id: res.meta && res.meta.last_row_id, token, data: d };
+}
+
+// ───────── 리포트 한 장 (HTML) ─────────
+const md = (d) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
+export function readingHtml(settings, s, d, opts = {}) {
+  const blank = !!opts.blank;
+  const step = blank ? 0 : Number(d.step) || 0;
+  const v = (x) => (blank ? '' : esc(x));
+  const box = (on) => `<span class="bx${on ? ' on' : ''}">${on ? '✓' : ''}</span>`;
+  const academy = esc(settings.academy || '파머스영어');
+  const line = (label, val) => `<div class="ln"><b>${label}</b><span>${val}</span></div>`;
+  const ratingRows = RATING_ROWS.map(([k, label]) => `<tr><td>${label}</td>${[1, 2, 3].map((n) => `<td class="c">${box(!blank && d.ratings && d.ratings[k] === n)}</td>`).join('')}</tr>`).join('');
+  const steps = STEPS.map((x) => `<li>${box(step === x.n)}<b>${x.name}</b><span>${x.desc}</span></li>`).join('');
+  const comment = blank ? '' : esc(d.comment).replace(/\n/g, '<br>');
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${blank ? '리딩 리포트 양식' : `${esc(s.name)} 리딩 리포트 · ${esc(d.book)}`}</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#eef1ee;font-family:Pretendard,'Noto Sans CJK KR','Noto Sans KR',-apple-system,sans-serif;color:#1d221f;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{width:210mm;min-height:297mm;margin:16px auto;background:#fff;padding:11mm 14mm 10mm;display:flex;flex-direction:column;box-shadow:0 2px 14px rgba(0,0,0,.08)}
+.g{color:#1f5a3c}
+.top{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2.2px solid #1f5a3c;padding-bottom:3mm}
+.aca{font-size:12.5px;font-weight:700;color:#1f5a3c}
+h1{margin:1mm 0 0;font-size:34px;letter-spacing:-.5px;font-weight:800}
+.step{background:#1f5a3c;color:#fff;border-radius:9px;padding:6px 8px 6px 14px;display:flex;align-items:center;gap:10px;font-weight:800;font-size:15px}
+.step i{font-style:normal;background:#fff;color:#1f5a3c;border-radius:6px;min-width:60px;height:30px;display:inline-flex;align-items:center;justify-content:center;font-size:17px}
+.meta{display:grid;grid-template-columns:1fr 1fr;column-gap:8mm;margin-top:2.5mm}
+.ln{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid #d5dbd6;padding:1.9mm 0 1.3mm;font-size:13px;min-height:8mm}
+.ln b{flex:none;width:19mm;font-weight:700}
+.ln span{flex:1;color:#1a3a8a;font-size:14px}
+.intro{font-size:12.5px;color:#3a403c;margin:2.5mm 0 0;line-height:1.5}
+h2{font-size:15.5px;margin:3.2mm 0 .3mm;color:#1f5a3c;font-weight:800}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:7mm;margin-top:3mm}
+.panel{background:#eef4ef;border-radius:10px;padding:3.5mm 4.5mm}
+.panel h2{margin-top:0}
+.steps{list-style:none;margin:1.5mm 0 0;padding:0}
+.steps li{display:flex;align-items:center;gap:7px;font-size:12.5px;padding:1mm 0}
+.steps li b{font-weight:800;width:8mm}.steps li span{color:#3a403c}
+.lex{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid #c9d6cc;margin-top:2mm;padding-top:2.2mm;font-size:13px}
+.lex span{color:#1a3a8a;font-size:14px;font-weight:600}
+.bx{width:16px;height:16px;border:1.4px solid #5d6b62;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:#1a3a8a;font-weight:800;flex:none}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:center;font-weight:600;color:#3a403c;padding:0 0 1.6mm;border-bottom:2px solid #1f5a3c;font-size:12px}
+th:first-child{text-align:left;font-size:15.5px;color:#1f5a3c;font-weight:800}
+td{padding:1.6mm 0;border-bottom:1px solid #d5dbd6}
+td.c{text-align:center;width:15mm}
+.hv{border:1.4px dashed #8fb39a;border-radius:10px;padding:2.2mm 4.5mm 1.2mm;margin-top:3.5mm}
+.hv h2{margin:0}
+.hv .tag{font-size:11px;color:#4a514c;font-weight:500;margin-left:6px}
+.wl{border-bottom:1px solid #d5dbd6;min-height:8mm;padding:1.7mm 0 .8mm;color:#1a3a8a;font-size:14px;line-height:1.55}
+.cm .wl{min-height:8.5mm}
+.home ul{margin:1mm 0 0;padding-left:5mm;font-size:12.8px;line-height:1.8}
+.gap{flex:1;min-height:4mm}.sign{border:1.4px solid #1f5a3c;border-radius:10px;padding:3mm 5mm 2.5mm}
+.sign .row{display:flex;align-items:flex-end;gap:5mm;font-size:13px;font-weight:700}
+.sign .row u{flex:1;border-bottom:1px solid #b9c2bc;height:7mm;text-decoration:none}
+.sign .row u.s{flex:none;width:38mm}
+.sign p{margin:2mm 0 0;font-size:11.5px;color:#3a403c}
+.tools{max-width:210mm;margin:12px auto 0;display:flex;gap:8px;justify-content:flex-end;padding:0 8px}
+.tools button{font:inherit;border:0;background:#1f5a3c;color:#fff;border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer}
+body.blank .ln{min-height:8.1mm}body.blank .wl{min-height:8.4mm}body.blank .gap{min-height:1.5mm}body.blank .hv .wl{min-height:9mm}
+@media print{body{background:#fff}.page{margin:0;box-shadow:none;width:210mm;min-height:296.5mm}body.blank .page{height:296.5mm;overflow:hidden}.tools{display:none}}
+@media screen and (max-width:820px){.page{width:auto;min-height:auto;margin:8px;padding:18px 16px}.two,.meta{grid-template-columns:1fr;gap:4mm}h1{font-size:28px}}
+</style></head><body${blank ? ' class="blank"' : ''}>
+${opts.tools ? '<div class="tools"><button onclick="print()">인쇄하기</button></div>' : ''}
+<div class="page">
+  <div class="top"><div><div class="aca">${academy}</div><h1>리딩 리포트</h1></div><div class="step">STEP <i>${step || ''}</i></div></div>
+  <div class="meta">${line('이름', v(s.name))}${line('반', v(s.class_name))}${line('학습 기간', blank ? '' : esc([md(d.from), md(d.to)].filter(Boolean).join(' ~ ')))}${line('작성일', blank ? '' : esc(md(opts.date || '')))}</div>
+  <div class="intro">원서 한 권을 끝낼 때마다 아이가 무엇을 읽고, 무엇을 할 수 있게 되었는지 정리해 보내드립니다. 집에서도 함께 읽어 보시고 많이 칭찬해 주세요.</div>
+  <h2>이번에 배운 내용</h2>
+  ${line('읽은 책', v(d.book))}${line('핵심 단어', v(d.words))}${line('문장 · 문법', v(d.grammar))}${line('쓰기 활동', v(d.writing))}
+  <div class="two">
+    <div class="panel"><h2>지금 읽기 단계</h2><ul class="steps">${steps}</ul><div class="lex"><b>이번 책 렉사일</b><span>${v(d.lexile)}${blank ? 'L' : ''}</span></div></div>
+    <div><table><thead><tr><th>학습 평가</th>${RATING_LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${ratingRows}</tbody></table></div>
+  </div>
+  <div class="hv"><h2>이번 책에서 나눈 하브루타 질문<span class="tag">질문으로 생각을 여는 리딩</span></h2>
+    <div class="wl"><b class="g">Q.</b> ${v(d.hq)}</div><div class="wl"><b class="g">A.</b> ${v(d.ha)}</div></div>
+  <h2>선생님 한마디</h2>
+  <div class="cm">${blank ? '<div class="wl"></div><div class="wl"></div><div class="wl"></div>' : `<div class="wl">${comment}</div>`}</div>
+  <div class="two">
+    <div><h2>다음 단계</h2>${line('다음 책', v(d.next_book))}${line('목표', v(d.goal))}</div>
+    <div class="home"><h2>집에서 이렇게 도와주세요</h2><ul>${HOME_TIPS.map((t) => `<li>${t}</li>`).join('')}</ul></div>
+  </div>
+  <div class="gap"></div><div class="sign"><div class="row">부모님 한마디 <u></u> 사인 <u class="s"></u></div><p>읽어 보신 뒤 사인하시고, 사진을 찍어 학원으로 보내주세요.</p></div>
+</div></body></html>`;
+}
+
+// ───────── 학부모 링크 /rr/코드 (선생님은 로그인돼 있으면 바로, 학부모는 휴대폰 뒷자리 4자리) ─────────
+async function sha(s) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+function cookieOf(request, name) {
+  const m = (request.headers.get('cookie') || '').match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`));
+  return m ? m[1] : null;
+}
+function small(title, inner, status = 200) {
+  return new Response(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+<style>body{margin:0;background:#eef1ee;font-family:Pretendard,-apple-system,system-ui,sans-serif;color:#1d221f}.box{max-width:380px;margin:12vh auto;background:#fff;border-radius:18px;padding:26px 22px;text-align:center}
+input{font:inherit;font-size:22px;letter-spacing:.4em;text-align:center;width:160px;padding:10px;border:1px solid #c9d6cc;border-radius:12px;margin:14px 0}button{font:inherit;background:#1f5a3c;color:#fff;border:0;border-radius:12px;padding:11px 22px;font-size:15px}.err{color:#b4532a;font-size:14px}p{color:#4a514c;font-size:14px}</style></head>
+<body><div class="box">${inner}</div></body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+}
+export async function readingPage(env, request, token, me) {
+  const r = await first(env, `SELECT r.*, s.name, s.phone, c.name AS class_name FROM reading_reports r LEFT JOIN students s ON s.id = r.student_id LEFT JOIN classes c ON c.id = s.class_id WHERE r.token = ?`, token);
+  if (!r) return small('리딩 리포트', '<h2>리포트를 찾을 수 없어요</h2><p>링크를 다시 확인해 주세요.</p>', 404);
+  const settings = await getSettings(env);
+  const d = JSON.parse(r.data || '{}');
+  const html = () => new Response(readingHtml(settings, r, d, { tools: true, date: String(r.created_at || '').slice(0, 10) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  if (me) return html();
+  const last4 = String(r.phone || '').replace(/\D/g, '').slice(-4);
+  if (!last4) return html();
+  const cname = `rr_${token.slice(0, 10)}`;
+  const want = await sha(`rr|${token}|${last4}|${env.TOKEN_ENC_KEY || 'cm'}`);
+  const form = (err) => small('리딩 리포트', `<h2>${esc(settings.academy || '')} 리딩 리포트</h2><p>학부모님 휴대폰 번호 <b>뒷자리 4자리</b>를 입력해 주세요.</p>
+    <form method="post"><input name="pin" inputmode="numeric" maxlength="4" autocomplete="off" autofocus><br>${err ? `<div class="err">${esc(err)}</div>` : ''}<button>리포트 보기</button></form>`);
+  if (request.method === 'POST') {
+    const f = await request.formData().catch(() => null);
+    const pin = String(f && f.get('pin') || '').replace(/\D/g, '');
+    if ((r.fails || 0) >= 10 && Date.now() - (r.fail_at || 0) < 3600e3) return small('리딩 리포트', '<h2>잠시 뒤 다시 시도해 주세요</h2><p>여러 번 틀려서 1시간 동안 잠겼어요.</p>', 429);
+    if (pin !== last4) { await run(env, 'UPDATE reading_reports SET fails = COALESCE(fails, 0) + 1, fail_at = ? WHERE id = ?', Date.now(), r.id); return form('번호가 맞지 않아요. 다시 입력해 주세요.'); }
+    await run(env, 'UPDATE reading_reports SET fails = 0 WHERE id = ?', r.id);
+    return new Response(null, { status: 303, headers: { Location: `/rr/${token}`, 'Set-Cookie': `${cname}=${want}; Path=/rr/; Max-Age=${60 * 60 * 24 * 60}; HttpOnly; Secure; SameSite=Lax` } });
+  }
+  if (cookieOf(request, cname) !== want) return form('');
+  if (!r.viewed_at) await run(env, 'UPDATE reading_reports SET viewed_at = ? WHERE id = ?', kstNow().stamp, r.id);
+  return html();
+}
+/** 빈 양식 (종이 인쇄용) — 로그인한 선생님만 */
+export async function readingBlank(env, me) {
+  if (!me) throw new HttpError(401, '다시 로그인해 주세요');
+  const settings = await getSettings(env);
+  return new Response(readingHtml(settings, {}, {}, { blank: true, tools: true }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+export { findBook };

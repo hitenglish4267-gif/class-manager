@@ -3,7 +3,8 @@
 
 import { ensureSchema, getSettings, all, run } from './db.js';
 import { json, HttpError, kstNow, hmToMin, isLastDayOfMonth, addDays, dowOf } from './util.js';
-import { handleApi } from './api.js';
+import { handleApi, getMe } from './api.js';
+import { readingPage, readingBlank } from './reading.js';
 import { serveMedia, galleryPage, cleanupMedia } from './media.js';
 import { generate, sendMessages } from './messages.js';
 import { buildDay } from './context.js';
@@ -34,6 +35,8 @@ export default {
       if ((m = url.pathname.match(/^\/g\/([A-Za-z0-9]+)$/))) return await galleryPage(env, m[1]);
       if ((m = url.pathname.match(/^\/r\/([A-Za-z0-9]+)$/))) return await reportPage(env, request, m[1]);
       if ((m = url.pathname.match(/^\/r\/([A-Za-z0-9]+)\/w\/([A-Za-z0-9]+)$/))) return await reportWorkImage(env, request, m[1], m[2]);
+      if ((m = url.pathname.match(/^\/rr\/([A-Za-z0-9]+)$/))) return await readingPage(env, request, m[1], await getMe(env, request));
+      if (url.pathname === '/reading-form') return await readingBlank(env, await getMe(env, request));
       if (url.pathname === '/' || url.pathname === '/index.html') {
         // 화면 파일에 버전 번호를 넣어서, 새로 배포하면 휴대폰에 옛날 화면이 남지 않게
               const res = await env.ASSETS.fetch(new URL('/', url));
