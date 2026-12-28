@@ -73,6 +73,17 @@ function openForm(c, s, rec, reload) {
   const field = (label, el, hint) => h('label', { class: 'field' }, h('span', { class: 'lbl' }, label), el, hint ? h('span', { class: 'tiny muted' }, hint) : null);
 
   const lexInp = inp('lexile', '예: 190L');
+  const wordsInp = inp('words', '책을 고르면 워크북 단어가 들어가요');
+  const writeInp = inp('writing', '책을 고르면 워크북 쓰기 활동이 들어가요');
+  const hqInp = h('input', { class: 'input', placeholder: '아래 질문을 누르거나 직접 적어 주세요', value: d.hq || '', oninput: (e) => { d.hq = e.target.value; d.htag = ''; } });
+  const commentInp = inp('comment', '짧은 메모만 적고 "AI로 쓰기"를 눌러도 돼요 (예: 단어 잘 외움, 쓰기 대문자 연습 중)', { area: true, rows: 3 });
+  const qBox = h('div', { class: 'row', style: { gap: '6px', marginTop: '6px' } });
+  const bookOf = () => { const se = seriesOf(d.series); return se ? se.books.find((x) => x.title === d.book) : null; };
+  const paintQs = () => {
+    const b = bookOf();
+    qBox.replaceChildren(...((b && b.qs) || []).map((q) => h('button', { type: 'button', class: 'chip line', style: { cursor: 'pointer', whiteSpace: 'normal', textAlign: 'left', padding: '6px 10px', fontWeight: 500 },
+      onclick: () => { d.hq = q.q; d.htag = q.tag; hqInp.value = q.q; } }, h('b', { style: { color: 'var(--accent)', marginRight: '4px' } }, q.tag), q.q)));
+  };
   const nextInp = inp('next_book', '다음에 읽을 책');
   const stepSel = h('select', { class: 'input', onchange: () => { d.step = Number(stepSel.value); } },
     h('option', { value: 0 }, '고르기'), ...B.steps.map((x) => h('option', { value: x.n, selected: Number(d.step) === x.n }, `STEP ${x.n} · ${x.name} (${x.desc})`)));
@@ -80,6 +91,10 @@ function openForm(c, s, rec, reload) {
     d.book = bookSel.value;
     d.lexile = lexText(d.series, d.book); lexInp.value = d.lexile;
     d.next_book = nextOf(d.series, d.book); nextInp.value = d.next_book;
+    const b = bookOf(), se = seriesOf(d.series);
+    if (b && b.words && b.words.length) { d.words = b.words.join(', '); wordsInp.value = d.words; }
+    if (se && se.writing) { d.writing = se.writing; writeInp.value = d.writing; }
+    d.hq = ''; d.htag = ''; hqInp.value = ''; paintQs();
   } });
   const fillBooks = () => {
     const se = seriesOf(d.series);
@@ -90,7 +105,7 @@ function openForm(c, s, rec, reload) {
     d.series = seriesSel.value; d.book = ''; fillBooks();
     const se = seriesOf(d.series); if (se) { d.step = se.step; stepSel.value = String(se.step); }
   } }, h('option', { value: '' }, '시리즈 고르기'), ...B.series.map((x) => h('option', { value: x.id, selected: x.id === d.series }, x.name)));
-  fillBooks();
+  fillBooks(); paintQs();
 
   const ratingRows = B.ratingRows.map(([k, label]) => {
     const pick = h('div', { class: 'pick' });
@@ -110,6 +125,13 @@ function openForm(c, s, rec, reload) {
     } }, '지우기')] : []));
   paintAfter();
 
+  const aiBtn = h('button', { type: 'button', class: 'btn small', onclick: async () => {
+    if (!d.book) { toast('먼저 읽은 책을 골라 주세요', true); return; }
+    aiBtn.disabled = true; aiBtn.textContent = '쓰는 중…';
+    try { const r = await api('/api/reading/comment', { student_id: s.id, data: d }); d.comment = r.text; commentInp.value = r.text; toast('AI가 썼어요. 읽어 보고 고쳐 주세요'); }
+    catch (e) { toast(e.message, true); }
+    aiBtn.disabled = false; aiBtn.textContent = '✨ AI로 쓰기';
+  } }, '✨ AI로 쓰기');
   const saveBtn = h('button', { class: 'btn primary', onclick: async () => {
     if (!d.book) { toast('읽은 책을 골라 주세요', true); return; }
     saveBtn.disabled = true;
@@ -126,13 +148,13 @@ function openForm(c, s, rec, reload) {
     h('div', { class: 'grid2' }, field('시리즈', seriesSel), field('읽은 책', bookSel)),
     h('div', { class: 'grid2' }, field('이번 책 렉사일', lexInp, '책을 고르면 자동으로 들어가요'), field('지금 읽기 단계', stepSel)),
     h('div', { class: 'grid2' }, field('학습 시작', date('from')), field('학습 끝', date('to'))),
-    field('핵심 단어', inp('words', '예: bed, hungry, blanket, hug')),
+    field('핵심 단어', wordsInp),
     field('문장 · 문법', inp('grammar', '예: Biscuit wants ~. (~을 원해요)')),
-    field('쓰기 활동', inp('writing', '예: 책 속 문장 따라 쓰고 한 문장 바꿔 쓰기')),
+    field('쓰기 활동', writeInp),
     h('div', { class: 'field' }, h('span', { class: 'lbl' }, '학습 평가'), ...ratingRows),
-    field('하브루타 질문', inp('hq', '예: Biscuit은 왜 잠이 안 왔을까?')),
+    h('div', { class: 'field' }, h('span', { class: 'lbl' }, '하브루타 질문'), hqInp, qBox),
     field('아이의 생각', inp('ha', '아이가 대답한 말을 그대로 적어 주세요', { area: true })),
-    field('선생님 한마디', inp('comment', '잘한 점 먼저, 연습할 점은 "이렇게 연습하고 있어요"로 적어 주세요', { area: true, rows: 3 })),
+    h('div', { class: 'field' }, h('div', { class: 'row', style: { justifyContent: 'space-between' } }, h('span', { class: 'lbl' }, '선생님 한마디'), aiBtn), commentInp),
     h('div', { class: 'grid2' }, field('다음 책', nextInp, '시리즈 다음 권이 자동으로 들어가요'), field('목표', inp('goal', '예: 혼자서 끝까지 읽기'))),
     h('div', { class: 'row', style: { justifyContent: 'flex-end' } }, saveBtn),
     after));

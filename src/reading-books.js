@@ -9,49 +9,2559 @@ export const STEPS = [
   { n: 5, name: '고급', desc: '소설과 다양한 정보 글' },
 ];
 
-const S = (id, name, step, range, books) => ({ id, name, step, range, books: books.map(([title, lexile]) => ({ title, lexile: lexile ?? null })) });
-
+// books: 원장님 워크북 순서(쉬운 책부터). words·qs는 워크북 단어표·하브루타 질문에서 뽑았어요.
 export const SERIES = [
-  S('biscuit', 'Biscuit', 1, '150~310L', [
-    ['Biscuit', '190L'], ['Biscuit Finds a Friend', '210L'], ['Bathtime for Biscuit', '150L'], ["Biscuit's New Trick", '160L'],
-    ['Biscuit Wants to Play', '170L'], ['Biscuit Goes to School', '160L'], ["Biscuit's Big Friend", '250L'], ['Biscuit Wins a Prize', '190L'],
-    ['Biscuit and the Baby', '170L'], ['Biscuit Visits the Big City', '230L'], ["Biscuit's Day at the Farm", '260L'], ['Biscuit and the Little Pup', '240L'],
-    ['Biscuit Takes a Walk', '140L'], ['Biscuit Meets the Class Pet', '210L'], ['Biscuit and the Lost Teddy Bear', '210L'], ['Biscuit Plays Ball', '180L'],
-    ['Biscuit in the Garden', '250L'], ['Biscuit Loves the Library', '230L'], ['Biscuit Goes Camping', '230L'], ['Biscuit Feeds the Pets', '230L'],
-    ['Biscuit Flies a Kite', '190L'], ['Biscuit and the Big Parade!', '230L'], ["Biscuit's Snow Day Race", '220L'], ['Biscuit Visits the Firehouse', '310L'],
-    ['Biscuit and the Great Fall Day', '250L'], ['Biscuit Loves the Park', '220L'], ['Biscuit and the Little Llamas', '290L'],
-  ]),
-  S('elephant-piggie', 'Elephant & Piggie', 1, 'BR~330L', [
-    ['Today I Will Fly!'], ['My Friend Is Sad', 'BR'], ['I Am Invited to a Party!'], ['There Is a Bird on Your Head!'],
-    ['I Love My New Toy!'], ['I Will Surprise My Friend!'], ['Are You Ready to Play Outside?', '140L'], ['Watch Me Throw the Ball!'],
-    ['Elephants Cannot Dance!', '150L'], ['Pigs Make Me Sneeze!'], ['I Am Going!'], ['Can I Play Too?', '180L'],
-    ['We Are in a Book!', '200L'], ['I Broke My Trunk!'], ['Should I Share My Ice Cream?'], ['Happy Pig Day!', '170L'],
-    ['Listen to My Trumpet!'], ["Let's Go for a Drive!"], ['A Big Guy Took My Ball!'], ["I'm a Frog!"],
-    ['My New Friend Is So Fun!'], ['Waiting Is Not Easy!'], ['I Will Take a Nap!'], ['I Really Like Slop!'], ['The Thank You Book', '330L'],
-  ]),
-  S('fly-guy', 'Fly Guy', 2, '270~530L', [
-    ['Hi! Fly Guy', '380L'], ['Super Fly Guy', '360L'], ['Shoo, Fly Guy!', '410L'], ['There Was an Old Lady Who Swallowed Fly Guy'],
-    ['Fly High, Fly Guy!', '270L'], ['Hooray for Fly Guy!', '270L'], ['I Spy Fly Guy!', '310L'], ['Fly Guy Meets Fly Girl!', '310L'],
-    ['Buzz Boy and Fly Guy', '380L'], ['Fly Guy vs. the Fly Swatter!'], ['Ride, Fly Guy, Ride!'], ["There's a Fly Guy in My Soup"],
-    ["Fly Guy's Amazing Tricks"], ["Fly Guy's Ninja Christmas", '460L'], ['Fly Guy and the Frankenfly'], ['Prince Fly Guy'],
-    ["Fly Guy's Big Family"], ['Fly Guy and the Alienzz'], ['Fly Guy and Fly Girl: Night Fright'],
-  ]),
-  S('froggy', 'Froggy', 2, '300~600L', [
-    ['Froggy Gets Dressed', '300L'], ["Let's Go, Froggy!"], ['Froggy Learns to Swim'], ['Froggy Goes to School', '490L'],
-    ['Froggy Plays Soccer', '440L'], ["Froggy's First Kiss"], ["Froggy's Halloween"], ['Froggy Goes to Bed', '390L'],
-    ['Froggy Bakes a Cake'], ['Froggy Eats Out', '510L'], ["Froggy's Best Christmas"], ['Froggy Plays in the Band'],
-    ["Froggy's Sleepover"], ['Froggy Goes to Camp'], ['Froggy Plays T-ball'], ["Froggy's Best Babysitter", '600L'],
-    ['Froggy Rides a Bike'], ['Froggy Builds a Tree House', '500L'], ['Froggy Gets a Doggy', '500L'], ["Froggy's Worst Playdate"],
-    ["Froggy's Baby Sister"], ['Froggy Goes to Hawaii'], ["Froggy's Birthday Wish"], ['Froggy Goes to the Library', '470L'], ['Froggy Is the Best', '400L'],
-  ]),
-  S('winnie', '마녀 위니 (Winnie the Witch)', 2, '약 560L', [
-    ['Winnie the Witch', '560L'], ['Winnie in Winter'], ["Winnie's Amazing Pumpkin"], ["Winnie's Pirate Adventure"], ["Winnie's New Computer"],
-    ['Happy Birthday, Winnie'], ['Winnie Under the Sea'], ['Winnie in Space'], ['Winnie Flies Again'],
-  ]),
-  S('mercy-watson', 'Mercy Watson', 3, '450~550L', [
-    ['Mercy Watson to the Rescue', '450L'], ['Mercy Watson Goes for a Ride', '550L'], ['Mercy Watson Fights Crime', '510L'],
-    ['Mercy Watson: Princess in Disguise', '510L'], ['Mercy Watson Thinks Like a Pig', '520L'], ['Mercy Watson: Something Wonky This Way Comes'],
-  ]),
+ {
+  "id": "biscuit",
+  "name": "Biscuit",
+  "step": 1,
+  "range": "150~310L",
+  "writing": "Sentence Builder 따라 쓰기 · Unscramble 문장 배열하기",
+  "fromWorkbook": false,
+  "books": [
+   {
+    "title": "Biscuit",
+    "lexile": "190L"
+   },
+   {
+    "title": "Biscuit Finds a Friend",
+    "lexile": "210L"
+   },
+   {
+    "title": "Bathtime for Biscuit",
+    "lexile": "150L"
+   },
+   {
+    "title": "Biscuit's New Trick",
+    "lexile": "160L"
+   },
+   {
+    "title": "Biscuit Wants to Play",
+    "lexile": "170L"
+   },
+   {
+    "title": "Biscuit Goes to School",
+    "lexile": "160L"
+   },
+   {
+    "title": "Biscuit's Big Friend",
+    "lexile": "250L"
+   },
+   {
+    "title": "Biscuit Wins a Prize",
+    "lexile": "190L"
+   },
+   {
+    "title": "Biscuit and the Baby",
+    "lexile": "170L"
+   },
+   {
+    "title": "Biscuit Visits the Big City",
+    "lexile": "230L"
+   },
+   {
+    "title": "Biscuit's Day at the Farm",
+    "lexile": "260L"
+   },
+   {
+    "title": "Biscuit and the Little Pup",
+    "lexile": "240L"
+   },
+   {
+    "title": "Biscuit Takes a Walk",
+    "lexile": "140L"
+   },
+   {
+    "title": "Biscuit Meets the Class Pet",
+    "lexile": "210L"
+   },
+   {
+    "title": "Biscuit and the Lost Teddy Bear",
+    "lexile": "210L"
+   },
+   {
+    "title": "Biscuit Plays Ball",
+    "lexile": "180L"
+   },
+   {
+    "title": "Biscuit in the Garden",
+    "lexile": "250L"
+   },
+   {
+    "title": "Biscuit Loves the Library",
+    "lexile": "230L"
+   },
+   {
+    "title": "Biscuit Goes Camping",
+    "lexile": "230L"
+   },
+   {
+    "title": "Biscuit Feeds the Pets",
+    "lexile": "230L"
+   },
+   {
+    "title": "Biscuit Flies a Kite",
+    "lexile": "190L"
+   },
+   {
+    "title": "Biscuit and the Big Parade!",
+    "lexile": "230L"
+   },
+   {
+    "title": "Biscuit's Snow Day Race",
+    "lexile": "220L"
+   },
+   {
+    "title": "Biscuit Visits the Firehouse",
+    "lexile": "310L"
+   },
+   {
+    "title": "Biscuit and the Great Fall Day",
+    "lexile": "250L"
+   },
+   {
+    "title": "Biscuit Loves the Park",
+    "lexile": "220L"
+   },
+   {
+    "title": "Biscuit and the Little Llamas",
+    "lexile": "290L"
+   }
+  ]
+ },
+ {
+  "id": "elephant-piggie",
+  "name": "Elephant & Piggie",
+  "step": 1,
+  "range": "BR~330L",
+  "writing": "Build a Question 블록으로 질문 만들기 · Book Report",
+  "fromWorkbook": true,
+  "books": [
+   {
+    "title": "I Am Invited to a Party!",
+    "lexile": null,
+    "words": [
+     "invite",
+     "party",
+     "never",
+     "splash",
+     "costume",
+     "surprise"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you wear to a party? (파티에 무엇을 입고 갈래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do at a party? (파티에서 무엇을 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why does Gerald want to be ready for every party? (Gerald는 왜 모든 파티에 맞게 준비하고 싶었을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Love My New Toy!",
+    "lexile": null,
+    "words": [
+     "throw",
+     "idea",
+     "mad",
+     "care",
+     "cool",
+     "snap"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If your friend broke your toy, what would you say? (친구가 내 장난감을 망가뜨리면 뭐라고 말할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What is your favorite toy? (가장 좋아하는 장난감은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why is a friend more important than a toy? (왜 장난감보다 친구가 더 소중할까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Today I Will Fly!",
+    "lexile": null,
+    "words": [
+     "never",
+     "need",
+     "today",
+     "tomorrow",
+     "again",
+     "lunch"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you could fly, where would you go? (날 수 있다면 어디로 갈래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you want to try again and again? (계속 다시 해 보고 싶은 것은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Piggie did not give up. Is that good? Why? (Piggie는 포기하지 않았어요. 좋은 걸까요? 왜요?)"
+     }
+    ]
+   },
+   {
+    "title": "Listen to My Trumpet!",
+    "lexile": null,
+    "words": [
+     "trumpet",
+     "listen",
+     "music",
+     "better",
+     "finish",
+     "shiny"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you played the trumpet, what song would you play? (트럼펫을 분다면 어떤 노래를 불래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What can you play or do well? (내가 잘하는 것은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Gerald told the truth kindly. How can we tell the truth kindly? (Gerald는 친절하게 사실을 말했어요. 어떻게 하면 친절하게 말할 수 있을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Are You Ready to Play Outside?",
+    "lexile": "140L",
+    "words": [
+     "ready",
+     "outside",
+     "everything",
+     "rain",
+     "pour",
+     "plan"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you do on a rainy day? (비 오는 날 무엇을 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to play outside? (밖에서 무엇을 하고 놀고 싶어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Piggie become happy in the rain? (Piggie는 왜 빗속에서 행복해졌을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Pigs Make Me Sneeze!",
+    "lexile": null,
+    "words": [
+     "sneeze",
+     "okay",
+     "softly",
+     "apart",
+     "forever",
+     "doctor"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were Gerald, what would you do? (내가 Gerald라면 어떻게 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do when you have a cold? (감기에 걸리면 어떻게 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Gerald think he must stay away from Piggie? (Gerald는 왜 Piggie와 떨어져야 한다고 생각했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Happy Pig Day!",
+    "lexile": "170L",
+    "words": [
+     "party",
+     "sing",
+     "dance",
+     "trunk",
+     "ears",
+     "everyone"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you made a special day, what day would it be? (나만의 특별한 날을 만든다면 무슨 날일까요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do on your favorite day? (가장 좋아하는 날에 무엇을 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Gerald feel sad at first? (Gerald는 왜 처음에 슬펐을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Really Like Slop!",
+    "lexile": null,
+    "words": [
+     "slop",
+     "yummy",
+     "culture",
+     "smell",
+     "taste",
+     "spicy"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What food would you make for your friend? (친구를 위해 어떤 음식을 만들어 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What food don't you like? (내가 싫어하는 음식은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Gerald try the slop? (Gerald는 왜 slop을 먹어 봤을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Am Going!",
+    "lexile": null,
+    "words": [
+     "yesterday",
+     "cannot",
+     "silly",
+     "sorry",
+     "later",
+     "tomorrow"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If your friend said 'I am going', what would you say? (친구가 '나 갈래'라고 하면 뭐라고 말할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to do with your friend? (친구와 무엇을 하는 게 좋아요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why was Gerald so upset? (Gerald는 왜 그렇게 속상했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Can I Play Too?",
+    "lexile": "180L",
+    "words": [
+     "throw",
+     "arm",
+     "snake",
+     "idea",
+     "need"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "How would you play catch with Snake? (뱀과 어떻게 공놀이를 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "Who do you play with at school? (학교에서 누구와 놀아요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did they find a way to play together? (친구들은 어떻게 함께 노는 방법을 찾았을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Will Take a Nap!",
+    "lexile": null,
+    "words": [
+     "rested",
+     "dream",
+     "special",
+     "buddy",
+     "snore",
+     "turnip"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you dream about? (어떤 꿈을 꾸고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do when you are tired? (피곤할 때 무엇을 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why couldn't Gerald sleep at first? (Gerald는 왜 처음에 잠을 못 잤을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "We Are in a Book!",
+    "lexile": "200L",
+    "words": [
+     "thank",
+     "someone",
+     "monster",
+     "reader",
+     "read",
+     "cool"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were in a book, what would you do? (내가 책 속에 있다면 무엇을 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What word would you make the reader say? (독자에게 어떤 말을 하게 하고 싶어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why were Gerald and Piggie sad when the book was ending? (책이 끝나 갈 때 Gerald와 Piggie는 왜 슬펐을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Will Surprise My Friend!",
+    "lexile": null,
+    "words": [
+     "surprise",
+     "each other",
+     "cliff",
+     "giant",
+     "monster",
+     "hungry"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "How would you surprise your friend? (친구를 어떻게 깜짝 놀라게 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "When were you surprised? (내가 깜짝 놀랐던 때는 언제예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did they both get worried? (둘은 왜 모두 걱정하게 되었을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Waiting Is Not Easy!",
+    "lexile": null,
+    "words": [
+     "pretty",
+     "share",
+     "worth",
+     "waste",
+     "whole",
+     "sunrise"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What do you think the surprise was? (깜짝 선물은 무엇이었을 것 같아요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "When was it hard to wait? (기다리기 힘들었던 때는 언제예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Was it good to wait? Why? (기다리길 잘했을까요? 왜요?)"
+     }
+    ]
+   },
+   {
+    "title": "There Is a Bird on Your Head!",
+    "lexile": null,
+    "words": [
+     "nest",
+     "afraid",
+     "egg",
+     "gone",
+     "hatch",
+     "chick"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If a bird made a nest on your head, what would you do? (새가 내 머리에 둥지를 지으면 어떻게 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What animal do you like? (좋아하는 동물은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did Gerald get the birds off his head? (Gerald는 어떻게 머리 위의 새들을 내려가게 했나요?)"
+     }
+    ]
+   },
+   {
+    "title": "Elephants Cannot Dance!",
+    "lexile": "150L",
+    "words": [
+     "dance",
+     "teach",
+     "learn",
+     "count",
+     "late",
+     "lift"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What dance would you teach Gerald? (Gerald에게 어떤 춤을 가르쳐 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What is hard for you to do? (나에게 어려운 일은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Gerald danced in his own way. Is that okay? Why? (Gerald는 자기만의 방식으로 춤췄어요. 괜찮을까요? 왜요?)"
+     }
+    ]
+   },
+   {
+    "title": "Should I Share My Ice Cream?",
+    "lexile": null,
+    "words": [
+     "ice cream",
+     "best friend",
+     "flavor",
+     "wrong",
+     "easy",
+     "cheer up"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you had one ice cream, would you share it? (아이스크림이 하나 있다면 나눠 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What did you share with a friend? (친구와 무엇을 나눠 봤어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Gerald wait too long? (Gerald는 왜 너무 오래 고민했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I'm a Frog!",
+    "lexile": null,
+    "words": [
+     "frog",
+     "learn",
+     "become",
+     "minute",
+     "ago",
+     "grown-up"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What animal would you like to pretend to be? (어떤 동물 흉내를 내 보고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to pretend? (어떤 흉내 놀이를 좋아해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why was Gerald worried about becoming a frog? (Gerald는 왜 개구리가 될까 봐 걱정했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "I Broke My Trunk!",
+    "lexile": null,
+    "words": [
+     "trunk",
+     "break",
+     "happen",
+     "idea",
+     "heavy",
+     "proud"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What do you think will happen to Piggie? (Piggie에게 무슨 일이 생길 것 같아요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever been hurt? What happened? (다친 적이 있나요? 어떻게 된 일이에요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why was Gerald's story so long? (Gerald의 이야기는 왜 그렇게 길었을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "My New Friend Is So Fun!",
+    "lexile": null,
+    "words": [
+     "meet",
+     "nice",
+     "super",
+     "lose",
+     "drawing",
+     "cover"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you met a new friend, what would you play? (새 친구를 만나면 무엇을 하고 놀래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you feel when your friend plays with others? (친구가 다른 친구와 놀면 어떤 기분이에요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why were Gerald and Snake worried? (Gerald와 Snake는 왜 걱정했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Watch Me Throw the Ball!",
+    "lexile": null,
+    "words": [
+     "throw",
+     "secret",
+     "skill",
+     "practice",
+     "power",
+     "world"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you threw a ball, where would it go? (내가 공을 던지면 어디로 날아갈까요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What sport do you like? (좋아하는 운동은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Piggie had fun even when she didn't throw well. Why? (Piggie는 잘 못 던져도 즐거웠어요. 왜 그럴까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Let's Go for a Drive!",
+    "lexile": null,
+    "words": [
+     "great",
+     "idea",
+     "plan",
+     "sunny",
+     "sunglasses",
+     "umbrella"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Where would you go on a drive? (드라이브를 간다면 어디로 갈래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you need for a trip? (여행에 무엇이 필요해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why didn't they go for a drive? (둘은 왜 드라이브를 가지 못했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "The Thank You Book",
+    "lexile": "330L",
+    "words": [
+     "thankful",
+     "everyone",
+     "important",
+     "forget",
+     "welcome",
+     "reader"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Who would you say thank you to? (누구에게 고맙다고 말하고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "When do you say thank you? (언제 고맙다고 말해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why is it important to say thank you? (고맙다고 말하는 것은 왜 중요할까요?)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fly-guy",
+  "name": "Fly Guy",
+  "step": 2,
+  "range": "270~530L",
+  "writing": "My Question 질문 만들기 · 다음 내용 예측해 쓰기",
+  "fromWorkbook": true,
+  "books": [
+   {
+    "title": "I Spy Fly Guy!",
+    "lexile": "310L",
+    "words": [
+     "outside",
+     "garbage",
+     "garbageman",
+     "always",
+     "zillion",
+     "forever"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many flies answered Buzz?"
+     },
+     {
+      "tag": "적용",
+      "q": "When did you feel sad?"
+     },
+     {
+      "tag": "적용",
+      "q": "What made you feel better?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy Meets Fly Girl!",
+    "lexile": "310L",
+    "words": [
+     "fountain",
+     "chasing",
+     "grosser",
+     "side by side",
+     "be friends"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Buzz and Fly Guy feel at first?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Fly Guy and Fly Girl sit?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to share?"
+     }
+    ]
+   },
+   {
+    "title": "Fly High, Fly Guy!",
+    "lexile": "270L",
+    "words": [
+     "road trip",
+     "picnic",
+     "hit the road",
+     "fun park"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Fly Guy have to stay home?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did the family stop?"
+     },
+     {
+      "tag": "상상",
+      "q": "What should you do if you get lost?"
+     }
+    ]
+   },
+   {
+    "title": "Shoo, Fly Guy!",
+    "lexile": "410L",
+    "words": [
+     "himself",
+     "best of all",
+     "favorite",
+     "roadkill",
+     "hamburger",
+     "something"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "Where are you?"
+     },
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Fly Guy fly off?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Fly Guy feel?"
+     }
+    ]
+   },
+   {
+    "title": "Prince Fly Guy",
+    "lexile": null,
+    "words": [
+     "fairy tale",
+     "pig herder",
+     "instead of"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Buzz start his story?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the prince get to the castle at last?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Fly Guy feel about the giant?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy's Amazing Tricks",
+    "lexile": null,
+    "words": [
+     "amazing",
+     "backstroke",
+     "dinner table",
+     "outside",
+     "garbage can",
+     "high five"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why didn’t Fly Guy stop?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Fly Guy do his tricks?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you do if someone was mean to you?"
+     }
+    ]
+   },
+   {
+    "title": "Hooray for Fly Guy!",
+    "lexile": "270L",
+    "words": [
+     "football",
+     "quarterback",
+     "touchdown",
+     "worried",
+     "secret play",
+     "straight"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Fly Guy feel?"
+     },
+     {
+      "tag": "생각",
+      "q": "How much time was left in the game?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why is teamwork important?"
+     }
+    ]
+   },
+   {
+    "title": "There Was an Old Lady Who Swallowed Fly Guy",
+    "lexile": null,
+    "words": [
+     "deep dark",
+     "about to",
+     "everyone",
+     "ever after"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the story end?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would be a happy ending?"
+     },
+     {
+      "tag": "상상",
+      "q": "Who would you want to help?"
+     }
+    ]
+   },
+   {
+    "title": "Hi! Fly Guy",
+    "lexile": "380L",
+    "words": [
+     "surprised",
+     "looking for",
+     "contest",
+     "swatter",
+     "amazing",
+     "friendship"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the fly feel in the jar?"
+     },
+     {
+      "tag": "생각",
+      "q": "How was Fly Guy at lunch?"
+     },
+     {
+      "tag": "생각",
+      "q": "How high did Fly Guy fly?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy and the Frankenfly",
+    "lexile": null,
+    "words": [
+     "wake up",
+     "laboratory",
+     "bad dream",
+     "a piece of",
+     "painting",
+     "best friend"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Buzz wake up?"
+     },
+     {
+      "tag": "적용",
+      "q": "Who is your best friend?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do together?"
+     }
+    ]
+   },
+   {
+    "title": "A Pet for Fly Guy",
+    "lexile": "370L",
+    "words": [
+     "smartest",
+     "together",
+     "everyone",
+     "pet shop",
+     "one thing",
+     "the whole"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you have to do with a pet?"
+     },
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why didn’t Fly Guy pick the worm?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why is he or she a good friend?"
+     }
+    ]
+   },
+   {
+    "title": "Buzz Boy and Fly Guy",
+    "lexile": "380L",
+    "words": [
+     "surprised",
+     "superhero",
+     "adventure",
+     "skeleton",
+     "sleeping",
+     "superstrength"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How can we solve it?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is a problem in your town?"
+     }
+    ]
+   },
+   {
+    "title": "Super Fly Guy",
+    "lexile": "360L",
+    "words": [
+     "lunchroom",
+     "lunch lady",
+     "reading",
+     "phonics",
+     "lunchtime",
+     "children"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Roz think the fly was smart?"
+     },
+     {
+      "tag": "생각",
+      "q": "How was Fly Guy at the end?"
+     },
+     {
+      "tag": "적용",
+      "q": "Who is a helper at your school?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy's Ninja Christmas",
+    "lexile": "460L",
+    "words": [
+     "Christmas",
+     "each other",
+     "fireplace",
+     "living room",
+     "tear into"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why couldn’t Fly Guy sleep?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is the best present you ever got?"
+     },
+     {
+      "tag": "적용",
+      "q": "Who gave it to you?"
+     }
+    ]
+   },
+   {
+    "title": "There's a Fly Guy in My Soup",
+    "lexile": null,
+    "words": [
+     "trash can",
+     "at last",
+     "set down",
+     "in front of",
+     "go flying",
+     "rotten egg"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why couldn’t Fly Guy go to the restaurant?"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever made a big mess?"
+     },
+     {
+      "tag": "적용",
+      "q": "How did you clean it up?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy's Big Family",
+    "lexile": null,
+    "words": [
+     "surprise party",
+     "neighborhood",
+     "phone call",
+     "fly swatter",
+     "thousands",
+     "baby photo"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did the fly look worried?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Mom and Dad feel?"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever had a surprise party?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy vs. the Fly Swatter!",
+    "lexile": null,
+    "words": [
+     "breakfast",
+     "field trip",
+     "flyswatter",
+     "bad news",
+     "tour guide",
+     "art project"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the class go to the factory?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Fly Guy help the little fly?"
+     },
+     {
+      "tag": "적용",
+      "q": "When did you help someone?"
+     }
+    ]
+   },
+   {
+    "title": "Fly Guy and the Alienzz",
+    "lexile": null,
+    "words": [
+     "solid-gold",
+     "spaceship",
+     "ray beam",
+     "fireball",
+     "fireproof",
+     "each other"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Buzz make the aliens?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why didn’t the fireballs hurt the spaceship?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Buzz want to make a sequel?"
+     }
+    ]
+   },
+   {
+    "title": "Diary of a Fly",
+    "lexile": null,
+    "words": [
+     "flight plan",
+     "magnifying",
+     "regurgitated",
+     "food chain",
+     "own room",
+     "babysitter"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What will happen next?"
+     },
+     {
+      "tag": "생각",
+      "q": "How does the fly feel?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the fly's school picture come out?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many flies were stuck to the flypaper?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "froggy",
+  "name": "Froggy",
+  "step": 2,
+  "range": "300~600L",
+  "writing": "Book Report 쓰기 (처음 · 중간 · 끝)",
+  "fromWorkbook": true,
+  "books": [
+   {
+    "title": "Froggy Gets Dressed",
+    "lexile": "300L",
+    "words": [
+     "wake up",
+     "supposed to",
+     "button up",
+     "reach up",
+     "pull off",
+     "long johns"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you put on before you play in the snow?"
+     },
+     {
+      "tag": "상상",
+      "q": "How would you feel if you were Froggy?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy want to go outside?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did his mother tell him to go back to sleep?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Rides a Bike",
+    "lexile": null,
+    "words": [
+     "gleamed",
+     "flopped",
+     "pedaled",
+     "expensive",
+     "gathered",
+     "wheelies"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you like to get as a present?"
+     },
+     {
+      "tag": "상상",
+      "q": "What color bike would you choose?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy have to go back to his bedroom?"
+     },
+     {
+      "tag": "생각",
+      "q": "How fast did Froggy pedal in his dream?"
+     }
+    ]
+   },
+   {
+    "title": "Let's Go, Froggy!",
+    "lexile": null,
+    "words": [
+     "bike trip",
+     "get ready",
+     "button up",
+     "cookie jar",
+     "kitchen table",
+     "trading card"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you like to do on a warm day?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you take on a bike trip?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did it take so long to go?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy take a bite of the peach?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Learns to Swim",
+    "lexile": null,
+    "words": [
+     "parents",
+     "swimmers",
+     "flippers",
+     "happened",
+     "underwater",
+     "bathing suit"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you like to do on a hot day?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you need when you go swimming?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy’s mother say it was a great day for a swim?"
+     },
+     {
+      "tag": "생각",
+      "q": "How high did Froggy swing?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Plays Soccer",
+    "lexile": "440L",
+    "words": [
+     "underwear",
+     "assistant",
+     "cartwheels",
+     "daisies",
+     "halftime",
+     "unguarded"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you do before a big game or a test?"
+     },
+     {
+      "tag": "적용",
+      "q": "What sport do you like to play?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why couldn’t Froggy sleep?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy’s dad think Froggy was great at defense?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's First Kiss",
+    "lexile": null,
+    "words": [
+     "wandered",
+     "attention",
+     "caterpillars",
+     "tetherball",
+     "classmates",
+     "girlfriend"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you like about Valentine’s Day?"
+     },
+     {
+      "tag": "적용",
+      "q": "What treat do you like to share with friends?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Miss Witherspoon call Froggy?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Froggy feel inside when Frogilina smiled at him?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Gets a Doggy",
+    "lexile": "500L",
+    "words": [
+     "clean up",
+     "go bananas",
+     "roll over",
+     "knock over",
+     "birdbath",
+     "underwear"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What pet would you like to have?"
+     },
+     {
+      "tag": "적용",
+      "q": "Do you want a dog or a bunny? Why?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why couldn’t Froggy have a dog?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Mom want a bunny?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Sleepover",
+    "lexile": null,
+    "words": [
+     "sleeping bag",
+     "toy chest",
+     "bump into",
+     "knock over",
+     "tummy ache",
+     "fall asleep"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you pack for a sleepover?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you need to go to sleep?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why was Froggy singing on his way home?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Froggy take his sack to Max’s?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Day with Dad",
+    "lexile": null,
+    "words": [
+     "bumper boat",
+     "upside down",
+     "batting cage",
+     "hole in one",
+     "knock down"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you make for your dad?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you do for your dad on Father’s Day?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why couldn’t Froggy play real golf?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Dad say Froggy could play miniature golf?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Baby Sister",
+    "lexile": null,
+    "words": [
+     "hop out of",
+     "sit still",
+     "doze off",
+     "take care of",
+     "grow in",
+     "lift up"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you do when you have to wait for something?"
+     },
+     {
+      "tag": "상상",
+      "q": "How would you feel if you had a baby sister?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Mom and Dad go to the hospital?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Dad take Mom to the hospital?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Goes to the Doctor",
+    "lexile": null,
+    "words": [
+     "principal",
+     "unbuttoned",
+     "pillowcase",
+     "safety pins",
+     "temperature",
+     "stethoscope"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "How do you feel when you wait for a long time?"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you feel when you go to the doctor?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why was Froggy happy when he woke up?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy try to make a muscle?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Goes to School",
+    "lexile": "490L",
+    "words": [
+     "underwear",
+     "name tag",
+     "attention",
+     "principal",
+     "lunch box",
+     "baseball cap"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you do on the first day of school?"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you feel on the first day of school?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did everybody laugh at Froggy on the bus?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Froggy go down the hall?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Plays in the Band",
+    "lexile": null,
+    "words": [
+     "remember",
+     "practice",
+     "playground",
+     "especially",
+     "knock down",
+     "pile on"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What instrument would you like to play?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you name your band?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy go up to the attic?"
+     },
+     {
+      "tag": "생각",
+      "q": "How long did Froggy’s band practice?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Eats Out",
+    "lexile": "510L",
+    "words": [
+     "anniversary",
+     "bow tie",
+     "tablecloths",
+     "embarrassed",
+     "tablecloth",
+     "leapfrogged"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you wear when you go to a fancy restaurant?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do before you go to a special place?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy look in the cabinet, the fridge, and the oven?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy have to get dressed up?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Best Babysitter",
+    "lexile": "600L",
+    "words": [
+     "babysitter",
+     "anniversary",
+     "cell phone",
+     "boyfriend",
+     "listen in",
+     "swoop up"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you eat for breakfast?"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever had a babysitter? How was it?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why were Mom and Dad going away?"
+     },
+     {
+      "tag": "생각",
+      "q": "How long were Mom and Dad going to stay in the city?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Goes to Camp",
+    "lexile": null,
+    "words": [
+     "sleeping bag",
+     "turn around",
+     "slide off",
+     "dining hall",
+     "life jacket",
+     "squirt gun"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you take to camp?"
+     },
+     {
+      "tag": "상상",
+      "q": "How would you feel on your first day at camp?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy bump his head?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did they jump in the lake?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Bakes a Cake",
+    "lexile": null,
+    "words": [
+     "birthday",
+     "mud pie",
+     "climb up",
+     "baking powder",
+     "knock over",
+     "celebrate"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you want to make by yourself?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do to get ready for a party?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many eggs did Froggy break?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many eggs did Froggy crack into the bowl?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Goes to Hawaii",
+    "lexile": null,
+    "words": [
+     "bathing suit",
+     "sit still",
+     "knock down",
+     "waterfall",
+     "binoculars",
+     "coral reef"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you pack when you go on a trip?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you like to do in Hawaii?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did they go to the airport?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy go back to his room?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Birthday Wish",
+    "lexile": null,
+    "words": [
+     "get dressed",
+     "blow out",
+     "gobble down",
+     "rip open",
+     "dive in",
+     "filled with"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you wish for on your birthday?"
+     },
+     {
+      "tag": "적용",
+      "q": "What present do you want for your birthday?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy feel sad on the way home?"
+     },
+     {
+      "tag": "생각",
+      "q": "How Did They Feel?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Worst Playdate",
+    "lexile": null,
+    "words": [
+     "Saturday",
+     "get dressed",
+     "cookie jar",
+     "playdate",
+     "saxophone",
+     "aftershave"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you like to do on Saturdays?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you wear when you want to look nice?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did Froggy go home?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why didn’t Froggy want to go back to sleep?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Builds a Tree House",
+    "lexile": "500L",
+    "words": [
+     "order out",
+     "by yourself",
+     "breakfast",
+     "Band-Aid",
+     "starving",
+     "extra large"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What can you do in a tree house?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you like to build?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did the boys climb up the tree?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many pizzas did Froggy want at the end?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Halloween",
+    "lexile": null,
+    "words": [
+     "Halloween",
+     "dress up",
+     "football player",
+     "spiderweb",
+     "practice",
+     "tons of"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "What do you want to be for Halloween?"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you get ready for a party?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Mom laugh?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy want to be Ghost Frog?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy for President",
+    "lexile": null,
+    "words": [
+     "get dressed",
+     "bus stop",
+     "circle time",
+     "search party",
+     "hog wild",
+     "ballot box"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you do on election day?"
+     },
+     {
+      "tag": "상상",
+      "q": "What would you do if you were class president?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Frogilina go on a search party?"
+     },
+     {
+      "tag": "생각",
+      "q": "How many votes did Froggy get?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy's Lemonade Stand",
+    "lexile": null,
+    "words": [
+     "gold coin",
+     "get dressed",
+     "lemonade",
+     "ice cube",
+     "customer",
+     "together"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you buy with money?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you drink when you are thirsty?"
+     },
+     {
+      "tag": "생각",
+      "q": "How much sugar did Froggy pour in?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did the lemonade go away?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Goes to Grandma's",
+    "lexile": null,
+    "words": [
+     "breakfast",
+     "leapfrog",
+     "knock down",
+     "painting",
+     "water slide",
+     "tear open"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Where would you like to go on a trip?"
+     },
+     {
+      "tag": "상상",
+      "q": "Which place would you like to visit with your grandma?"
+     },
+     {
+      "tag": "생각",
+      "q": "How did they travel first?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why was Froggy so happy?"
+     }
+    ]
+   },
+   {
+    "title": "Froggy Plays T-ball",
+    "lexile": null,
+    "words": [
+     "wake up",
+     "get dressed",
+     "remember",
+     "right field",
+     "pick up",
+     "home plate"
+    ],
+    "qs": [
+     {
+      "tag": "적용",
+      "q": "How should you run the bases?"
+     },
+     {
+      "tag": "적용",
+      "q": "What sport do you like to play?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Froggy wake himself up?"
+     },
+     {
+      "tag": "생각",
+      "q": "Why did Mom take Polly home?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "winnie",
+  "name": "마녀 위니 (Winnie the Witch)",
+  "step": 2,
+  "range": "약 560L",
+  "writing": "Retell It! 이야기 다시 쓰기 · 하브루타 질문에 완전한 문장으로 답하기",
+  "fromWorkbook": true,
+  "books": [
+   {
+    "title": "Winnie the Witch",
+    "lexile": "560L",
+    "words": [
+     "magic wand",
+     "no longer",
+     "rose bush",
+     "wide open",
+     "instead of",
+     "no matter where"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you are Wilbur. How do you feel when Winnie sits on you?"
+     },
+     {
+      "tag": "적용",
+      "q": "What color is your room? Do you like it?"
+     },
+     {
+      "tag": "종합",
+      "q": "What should Winnie do to see Wilbur? Give your idea."
+     },
+     {
+      "tag": "상상",
+      "q": "If you had a magic wand, what would you change?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie in Winter",
+    "lexile": null,
+    "words": [
+     "cat flap",
+     "suddenly",
+     "carefully",
+     "exciting",
+     "deckchair",
+     "sleepily"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you can change the season with magic. Which season do you choose?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do on a cold winter day?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie wanted to stop winter with magic. Is it a good idea? Why?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you are one of the little animals. What do you say to Winnie?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie's Amazing Pumpkin",
+    "lexile": null,
+    "words": [
+     "broomstick",
+     "zoom off",
+     "farmers' market",
+     "help yourself",
+     "special occasion",
+     "as many ~ as"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you can grow anything in your garden. What do you grow?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is your favorite vegetable? How do you like to eat it?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie went inside just a minute too soon. What do you think will happen next?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you are Wilbur. You meet a giant caterpillar. What do you do?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie's Pirate Adventure",
+    "lexile": null,
+    "words": [
+     "fancy dress party",
+     "embarrassed",
+     "treasure map",
+     "walk the plank",
+     "crow's nest",
+     "treasure chest"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you go to a fancy dress party. What costume do you wear?"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever felt embarrassed like Wilbur? When?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie liked the costumes, but Wilbur didn’t. Why did they feel differently?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you are the crow. What do you say to Wilbur?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie's New Computer",
+    "lexile": null,
+    "words": [
+     "interesting",
+     "thank goodness",
+     "do the trick",
+     "try out",
+     "turn A into B",
+     "never mind"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you are Wilbur outside in the rain. How do you feel? What do you want to say?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to do on a computer or a tablet?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie didn’t hear Wilbur because she was busy with the computer. What is a good way to use a computer?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you have a magic computer. What do you change with one click?"
+     }
+    ]
+   },
+   {
+    "title": "Happy Birthday, Winnie",
+    "lexile": null,
+    "words": [
+     "get ~ ready",
+     "magic carpet",
+     "prickle bush",
+     "treasure hunt",
+     "hide-and-seek",
+     "blow out"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you have a birthday party. What kind of party do you want?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do to get ready for a party?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie said, “A good party always has a surprise.” Do you agree? Why?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you are a guest. What present do you give Winnie?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie Under the Sea",
+    "lexile": null,
+    "words": [
+     "delicious",
+     "comfortable",
+     "no longer",
+     "as well",
+     "thousands of",
+     "submarine"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you can go anywhere on holiday. Where do you want to go?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you pack for a trip?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie thought the fish were lovely, but Wilbur thought they were delicious."
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you can turn into a sea animal. What do you want to be?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie in Space",
+    "lexile": null,
+    "words": [
+     "just in case",
+     "flying saucer",
+     "falling star",
+     "fire engine",
+     "scrumptious",
+     "scrap metal"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you go into space. What do you want to see?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is a big adventure for you?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie wanted a big adventure, but Wilbur didn’t. Who are you more like?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you meet a space rabbit. What do you say to it?"
+     }
+    ]
+   },
+   {
+    "title": "Winnie Flies Again",
+    "lexile": null,
+    "words": [
+     "zoom up",
+     "used to",
+     "helicopter",
+     "hang glider",
+     "ice-cream seller",
+     "a pair of"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine you can fly on a broomstick. Where do you want to go?"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you go to school? Is it safe?"
+     },
+     {
+      "tag": "종합",
+      "q": "Winnie didn’t see the helicopter, the hang glider or the building. Why do you think she didn’t see them?"
+     },
+     {
+      "tag": "상상",
+      "q": "Imagine you are the frog in the pond. What do you say to Winnie?"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "mercy-watson",
+  "name": "Mercy Watson",
+  "step": 3,
+  "range": "450~550L",
+  "writing": "주어진 두 단어로 나의 문장 만들기 · 하브루타 질문에 답 쓰기",
+  "fromWorkbook": true,
+  "books": [
+   {
+    "title": "Mercy Watson to the Rescue",
+    "lexile": "450L",
+    "words": [
+     "a great deal of",
+     "good company",
+     "for dear life",
+     "porcine wonder",
+     "head of the table",
+     "seat of honor"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If Mercy could talk, what would she say to Mr. and Mrs. Watson at night?"
+     },
+     {
+      "tag": "적용",
+      "q": "When do you feel afraid? What do you do then?"
+     },
+     {
+      "tag": "종합",
+      "q": "Is it a good idea for a pig to sleep in the same bed with people? Why or why not?"
+     },
+     {
+      "tag": "상상",
+      "q": "If you were Mr. Watson, what would you do?"
+     }
+    ]
+   },
+   {
+    "title": "Mercy Watson Goes for a Ride",
+    "lexile": "550L",
+    "words": [
+     "porcine wonder",
+     "narrow one's eyes",
+     "police cruiser",
+     "flashing lights",
+     "without a doubt",
+     "in the middle of"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If Mercy could drive, where would she go?"
+     },
+     {
+      "tag": "적용",
+      "q": "Have you ever been a good sport? What did you give up?"
+     },
+     {
+      "tag": "종합",
+      "q": "Was it a good idea for Mrs. Watson to give Mercy toast to make her move? Why or why not?"
+     },
+     {
+      "tag": "상상",
+      "q": "If you were Baby, what folly would you like to try?"
+     }
+    ]
+   },
+   {
+    "title": "Mercy Watson Fights Crime",
+    "lexile": "510L",
+    "words": [
+     "in the meantime",
+     "hit the trail",
+     "corner of one's eye",
+     "bucking bronco",
+     "this is the life",
+     "under arrest"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you heard “Yippie-i-oh” in your kitchen at night, what would you do?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is your big dream?"
+     },
+     {
+      "tag": "종합",
+      "q": "Leroy wants to be a cowboy, but he is a thief. Can a thief become a good person?"
+     },
+     {
+      "tag": "상상",
+      "q": "What will Leroy say when he sees Mercy?"
+     }
+    ]
+   },
+   {
+    "title": "Mercy Watson: Princess in Disguise",
+    "lexile": "510L",
+    "words": [
+     "beyond compare",
+     "from side to side",
+     "goodness gracious",
+     "trick or treat",
+     "in hot pursuit",
+     "brother and sister"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you could choose Mercy’s costume, what would it be?"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to dress up as? Why?"
+     },
+     {
+      "tag": "종합",
+      "q": "Mrs. Watson chose a princess, but Mercy did not choose. Should Mercy choose her own costume? Why?"
+     },
+     {
+      "tag": "상상",
+      "q": "If the dress could talk, what would it say to Mercy?"
+     }
+    ]
+   },
+   {
+    "title": "Mercy Watson Thinks Like a Pig",
+    "lexile": "520L",
+    "words": [
+     "an awful lot of",
+     "spring in one's step",
+     "I beg your pardon",
+     "crazy as a loon",
+     "on the count of",
+     "more than enough"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you lived next door to a pig, what would you do?"
+     },
+     {
+      "tag": "적용",
+      "q": "What would you do to beautify your room or yard?"
+     },
+     {
+      "tag": "종합",
+      "q": "Eugenia says she will lead a gracious life. What is a gracious life to you?"
+     },
+     {
+      "tag": "상상",
+      "q": "If the pansies could talk, what would they say to Mercy?"
+     }
+    ]
+   },
+   {
+    "title": "Mercy Watson: Something Wonky This Way Comes",
+    "lexile": null,
+    "words": [
+     "figure of speech",
+     "concession stand",
+     "hot on the trail",
+     "officer of the law",
+     "in the meantime",
+     "come to the rescue"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Imagine a movie called When Pigs Fly. What happens in it?"
+     },
+     {
+      "tag": "적용",
+      "q": "What is something that seems impossible to you?"
+     },
+     {
+      "tag": "종합",
+      "q": "Eugenia said “Absolutely not,” but she got into the car anyway. Why do you think she went?"
+     },
+     {
+      "tag": "상상",
+      "q": "If you worked at the concession stand, what would you shout?"
+     }
+    ]
+   }
+  ]
+ }
 ];
 
 export function findBook(seriesId, title) {
