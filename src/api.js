@@ -529,6 +529,12 @@ async function reportProcess(env, body) {
   const ref = periodOfKind(settings, REPORT_KIND[kind], String(body.ref || kstNow().date)).ref;
   // 학생 기록 모으기는 "리포트 만들기·미리보기 다시 만들기"에서 20명씩 나눠서 해요. 여기서는 AI 쓰기만 (서버 한도 503 방지)
   // 보고 있는 화면(종류·기간)의 리포트만 써요 — 다른 기간에 밀린 리포트 때문에 숫자가 안 줄던 문제
+  if (body.requeue && body.class_id) {
+    // 반 계획을 고친 뒤 그 반 리포트를 다시 AI로 (승인·발송 전, 직접 고치지 않은 것만)
+    await run(env, "UPDATE reports SET status = 'queued', tries = 0, error = NULL WHERE kind = ? AND ref = ? AND status = 'ready' AND (edited IS NULL OR edited = '') AND student_id IN (SELECT id FROM students WHERE class_id = ? AND deleted = 0) AND student_id NOT IN (SELECT student_id FROM messages m WHERE m.kind = ? AND m.ref = reports.ref AND (m.checked = 1 OR m.status IN ('sent', 'sending')))", REPORT_KIND[kind], ref, Number(body.class_id), kind);
+    const left = await first(env, "SELECT COUNT(*) AS n FROM reports WHERE kind = ? AND ref = ? AND status = 'queued'", REPORT_KIND[kind], ref);
+    return { ok: true, left: left ? left.n : 0 };
+  }
   if (body.requeue) {
     // 기록만으로 정리한 리포트(승인·발송 전, 직접 고치지 않은 것)를 다시 AI 쓰기 줄에 세우기
     const r = await run(env, "UPDATE reports SET status = 'queued', tries = 0, error = NULL WHERE kind = ? AND ref = ? AND status = 'ready' AND source = 'rule' AND (edited IS NULL OR edited = '') AND student_id NOT IN (SELECT student_id FROM messages m WHERE m.kind = ? AND m.ref = reports.ref AND (m.checked = 1 OR m.status IN ('sent', 'sending')))", REPORT_KIND[kind], ref, kind);

@@ -508,7 +508,13 @@ async function openPlans(kind, ref, onDone) {
       body.append(h('div', { class: 'row' }, h('button', { class: 'btn small ghost', onclick: async () => {
         for (const [k] of D.fields) { f[k] = (c.auto || {})[k] || ''; if (inputs[k]) inputs[k].value = f[k]; }
         await api('/api/plans', { class_id: c.id, kind, ref, fields: f }); st.textContent = '진도표에서 다시 채웠어요';
-      } }, '진도표·수업 기록으로 다시 채우기')));
+      } }, '진도표·수업 기록으로 다시 채우기'),
+        h('button', { class: 'btn small', onclick: async (e) => {
+          if (!(await confirmBox('이 반 리포트를 다시 쓸까요?', `${c.name} 반 리포트를 지금 적은 계획으로 AI가 다시 써요. 이미 승인했거나 보냈거나 직접 고친 리포트는 그대로 둬요.`, '다시 쓰기'))) return;
+          e.target.disabled = true;
+          try { const r = await api('/api/report/process', { ref, kind, requeue: true, class_id: c.id }); toast(`다시 쓰기 시작했어요 (${r.left}명). 목록에서 "AI로 지금 쓰기"를 누르면 바로 써요.`); } catch (err) { toast(err.message, true); }
+          e.target.disabled = false;
+        } }, '이 반 리포트 AI로 다시 쓰기')));
       wrap.append(h('div', { class: 'card card-pad' },
         h('div', { class: 'row', style: { cursor: 'pointer' }, onclick: () => body.classList.toggle('hidden') }, h('b', null, c.name), st, h('span', { class: 'grow' }), h('span', { class: 'tiny muted' }, c.saved ? '열기 ▾' : '계획 적기 ▾')),
         body));
