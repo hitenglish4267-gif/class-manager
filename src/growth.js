@@ -9,7 +9,7 @@ import { all, first, run, getSettings } from './db.js';
 import { addDays, dateShort, dowOf, kstNow, randomToken } from './util.js';
 import { oneLine } from './progress.js';
 import { buildDay } from './context.js';
-import { haeyo } from './haeyo.js';
+import { haeyo, tidyText, allowWords, memoSentence } from './haeyo.js';
 import { ageOf, homeOf, pamusRange, pamusFacts, pamusSections, pamusBrief, pamusDiagHtml, pamusText, loadChips, PAMUS_CSS } from './pamus.js';
 import { DEFAULT_EVAL, DEFAULT_GROWTH } from './defaults.js';
 
@@ -465,6 +465,7 @@ const SYSTEM = `당신은 15년 넘게 초등·중등 아이들을 가르쳐 온
 8. 선생님 특별 코멘트는 짧은 메모일 수 있습니다. 메모의 뜻과 사실은 그대로 살리되, 학부모님께 드리는 따뜻하고 전문적인 3~4문장으로 풀어 teacher_comment에 씁니다. (예: 메모 "발표 자신감 생김, 단어 실수 줄이기" → 발표할 때 목소리와 표정에서 자신감이 느껴진다는 점, 그것이 어떤 성장인지, 단어 철자 실수를 줄이기 위해 학원에서 어떻게 도울지, 가정에서의 격려 부탁) 메모에 없는 사실(날짜·점수·일화)은 기록 요약에 있을 때만 보탭니다.
 
 [가족 이야기 쓰지 않기] 선생님 메모에 엄마·아빠·가족 이야기(예: '엄마가 바쁘심', '어머니 상담 요청', '집에서 엄마가 안 봐 주심', 집안 사정)가 있어도 리포트에는 절대 쓰지 않습니다. 이 리포트는 부모님이 읽는 글이므로 아이의 수업 모습만 씁니다.
+[말투·글자] 한국어로만 씁니다. 한자·일본어 등 다른 나라 글자는 절대 쓰지 않고, 영어는 교재 이름·차시 제목·시험 이름·배운 영어 표현처럼 기록에 있는 것만 씁니다 (영어 단어를 한국어 문장 속에 섞지 않습니다). 학원이 할 일은 "도와줄게요·도와드릴게요" 대신 "꼼꼼히 지도하겠습니다", "더 꼼꼼히 관리하고 챙길게요"처럼 선생님이 직접 쓰는 말투로 씁니다. 선생님 메모가 "~함, ~씀, ~못함, ~틀림"처럼 줄여 쓴 말이어도 그대로 옮기지 말고 자연스러운 문장으로 풀어 씁니다 (예: "발표 잘함, 철자 틀림" → "발표를 자신 있게 잘했어요. 철자는 아직 틀릴 때가 있어 꼼꼼히 지도하겠습니다.").
 [아쉬운 모습 전하기 — 선생님 메모에 '산만함, 떠듦, 장난, 숙제 안 함, 집중 못함, 의욕 없음, 지각, 말대꾸' 같은 말이 있을 때]
 - 사실은 학부모님이 알 수 있게 분명히 전하되, 기분이 상하지 않게 돌려서 씁니다.
 - 아이를 규정하는 낙인 말은 쓰지 않습니다: 산만하다, 집중력이 없다(부족하다), 불성실하다, 게으르다, 태도가 나쁘다, 문제 행동, 말을 안 듣는다, 장난이 심하다, 의욕이 없다.
@@ -539,6 +540,7 @@ const POLISH = `당신은 영어학원 원장입니다. 아래 "초안"은 학�
 - 느낌표, 이모지, 형식적인 인사말("안녕하세요 어머님")은 쓰지 않습니다.
 
 [가족 이야기 쓰지 않기] 선생님 메모에 엄마·아빠·가족 이야기(예: '엄마가 바쁘심', '어머니 상담 요청', '집에서 엄마가 안 봐 주심', 집안 사정)가 있어도 리포트에는 절대 쓰지 않습니다. 이 리포트는 부모님이 읽는 글이므로 아이의 수업 모습만 씁니다.
+[말투·글자] 한국어로만 씁니다. 한자·일본어 등 다른 나라 글자는 절대 쓰지 않고, 영어는 교재 이름·차시 제목·시험 이름·배운 영어 표현처럼 기록에 있는 것만 씁니다 (영어 단어를 한국어 문장 속에 섞지 않습니다). 학원이 할 일은 "도와줄게요·도와드릴게요" 대신 "꼼꼼히 지도하겠습니다", "더 꼼꼼히 관리하고 챙길게요"처럼 선생님이 직접 쓰는 말투로 씁니다. 선생님 메모가 "~함, ~씀, ~못함, ~틀림"처럼 줄여 쓴 말이어도 그대로 옮기지 말고 자연스러운 문장으로 풀어 씁니다 (예: "발표 잘함, 철자 틀림" → "발표를 자신 있게 잘했어요. 철자는 아직 틀릴 때가 있어 꼼꼼히 지도하겠습니다.").
 [아쉬운 모습 전하기 — 선생님 메모에 '산만함, 떠듦, 장난, 숙제 안 함, 집중 못함, 의욕 없음, 지각, 말대꾸' 같은 말이 있을 때]
 - 사실은 학부모님이 알 수 있게 분명히 전하되, 기분이 상하지 않게 돌려서 씁니다.
 - 아이를 규정하는 낙인 말은 쓰지 않습니다: 산만하다, 집중력이 없다(부족하다), 불성실하다, 게으르다, 태도가 나쁘다, 문제 행동, 말을 안 듣는다, 장난이 심하다, 의욕이 없다.
@@ -709,6 +711,7 @@ const COMMENT_SYSTEM = `당신은 15년 넘게 아이들을 가르쳐 온 영어
 - 상투어("열심히 했어요", "잘했어요" 단독, "지켜봐 주세요"), 느낌표, 이모지는 쓰지 않습니다.
 - 다듬은 코멘트 문장만 출력합니다. 따옴표나 설명을 붙이지 않습니다.
 [가족 이야기 쓰지 않기] 선생님 메모에 엄마·아빠·가족 이야기(예: '엄마가 바쁘심', '어머니 상담 요청', '집에서 엄마가 안 봐 주심', 집안 사정)가 있어도 리포트에는 절대 쓰지 않습니다. 이 리포트는 부모님이 읽는 글이므로 아이의 수업 모습만 씁니다.
+[말투·글자] 한국어로만 씁니다. 한자·일본어 등 다른 나라 글자는 절대 쓰지 않고, 영어는 교재 이름·차시 제목·시험 이름·배운 영어 표현처럼 기록에 있는 것만 씁니다 (영어 단어를 한국어 문장 속에 섞지 않습니다). 학원이 할 일은 "도와줄게요·도와드릴게요" 대신 "꼼꼼히 지도하겠습니다", "더 꼼꼼히 관리하고 챙길게요"처럼 선생님이 직접 쓰는 말투로 씁니다. 선생님 메모가 "~함, ~씀, ~못함, ~틀림"처럼 줄여 쓴 말이어도 그대로 옮기지 말고 자연스러운 문장으로 풀어 씁니다 (예: "발표 잘함, 철자 틀림" → "발표를 자신 있게 잘했어요. 철자는 아직 틀릴 때가 있어 꼼꼼히 지도하겠습니다.").
 [아쉬운 모습 전하기 — 선생님 메모에 '산만함, 떠듦, 장난, 숙제 안 함, 집중 못함, 의욕 없음, 지각, 말대꾸' 같은 말이 있을 때]
 - 사실은 학부모님이 알 수 있게 분명히 전하되, 기분이 상하지 않게 돌려서 씁니다.
 - 아이를 규정하는 낙인 말은 쓰지 않습니다: 산만하다, 집중력이 없다(부족하다), 불성실하다, 게으르다, 태도가 나쁘다, 문제 행동, 말을 안 듣는다, 장난이 심하다, 의욕이 없다.
@@ -767,6 +770,7 @@ const MEMO_SYSTEM = `당신은 15년 넘게 아이들을 가르쳐 온 영어학
 - 칭찬은 구체적인 장면으로("발표할 때 목소리가 커졌어요"), 부족한 점은 걱정이 아니라 함께 할 계획으로("아직 헷갈려해서 다음 주에 한 번 더 짚어 줄게요") 씁니다.
 - 느낌표, 이모지, 형식적인 인사말("안녕하세요 어머님")은 쓰지 않습니다.
 [가족 이야기 쓰지 않기] 선생님 메모에 엄마·아빠·가족 이야기(예: '엄마가 바쁘심', '어머니 상담 요청', '집에서 엄마가 안 봐 주심', 집안 사정)가 있어도 리포트에는 절대 쓰지 않습니다. 이 리포트는 부모님이 읽는 글이므로 아이의 수업 모습만 씁니다.
+[말투·글자] 한국어로만 씁니다. 한자·일본어 등 다른 나라 글자는 절대 쓰지 않고, 영어는 교재 이름·차시 제목·시험 이름·배운 영어 표현처럼 기록에 있는 것만 씁니다 (영어 단어를 한국어 문장 속에 섞지 않습니다). 학원이 할 일은 "도와줄게요·도와드릴게요" 대신 "꼼꼼히 지도하겠습니다", "더 꼼꼼히 관리하고 챙길게요"처럼 선생님이 직접 쓰는 말투로 씁니다. 선생님 메모가 "~함, ~씀, ~못함, ~틀림"처럼 줄여 쓴 말이어도 그대로 옮기지 말고 자연스러운 문장으로 풀어 씁니다 (예: "발표 잘함, 철자 틀림" → "발표를 자신 있게 잘했어요. 철자는 아직 틀릴 때가 있어 꼼꼼히 지도하겠습니다.").
 [아쉬운 모습 전하기 — 선생님 메모에 '산만함, 떠듦, 장난, 숙제 안 함, 집중 못함, 의욕 없음, 지각, 말대꾸' 같은 말이 있을 때]
 - 사실은 학부모님이 알 수 있게 분명히 전하되, 기분이 상하지 않게 돌려서 씁니다.
 - 아이를 규정하는 낙인 말은 쓰지 않습니다: 산만하다, 집중력이 없다(부족하다), 불성실하다, 게으르다, 태도가 나쁘다, 문제 행동, 말을 안 듣는다, 장난이 심하다, 의욕이 없다.
@@ -941,7 +945,7 @@ export function ruleWrite(f) {
     academy_plan: [...j(f.notes?.extra_need), ...byCat(['개별 지도 필요']).map((a) => `${a.name}: 개별 지도로 보완할 예정이에요.`), ...byCat(['진도 보류']).map((a) => `${a.name}: 충분히 익힌 뒤 다음 진도로 넘어갈 예정이에요.`)],
     next_week: f.next_plan ? `다음에는 ${f.next_plan}을(를) 학습할 예정이에요.` : '',
     home_tips: [],
-    teacher_comment: (f.notes?.special || []).map((x) => x.text).join(' ') || (f.notes?.comments || []).slice(-2).map((x) => x.text).join(' '),
+    teacher_comment: memoSentence((f.notes?.special || []).map((x) => x.text).join(', ') || (f.notes?.comments || []).slice(-2).map((x) => x.text).join(', ')),
   };
 }
 
@@ -1103,6 +1107,7 @@ export function growthVars(settings, baseUrl, r, facts) {
 
 // ───────── 텍스트 (카카오톡 복사용) ─────────
 export function reportText(settings, facts, c, plan, ext, own = false) {
+  c = tidyAll(c, facts);
   const L = [];
   const sec = (t, body) => { const b = Array.isArray(body) ? body.filter(Boolean).map((x) => `- ${x}`).join('\n') : String(body || '').trim(); if (b) L.push(`■ ${t}\n${b}`); };
   const W = facts.period || 1;
@@ -1286,12 +1291,24 @@ function goalsHtml(list) {
   return `<ul class="goals">${list.map((g) => `<li><span class="gk">◎</span>${esc(g)}</li>`).join('')}</ul>`;
 }
 /** 학부모 리포트 말투: 문장 끝을 "~해요"로 (은행 문장·기록만으로 정리한 문장도 선생님이 쓴 말투로) */
-export function toHaeyo(c) {
-  const out = { ...c };
+export function toHaeyo(c, facts) {
+  const out = tidyAll(c, facts);
   for (const [k, v] of Object.entries(out)) {
     if (k === 'skills' || k === 'pamus_diag') continue;
     if (typeof v === 'string') out[k] = haeyo(v);
     else if (Array.isArray(v)) out[k] = v.map((x) => (typeof x === 'string' ? haeyo(x) : x));
+  }
+  return out;
+}
+/** 엉뚱한 외국 글자·영어 단어 빼고, AI 말투(도와줄게요)를 선생님 말투로 — 모든 글 칸에 */
+export function tidyAll(c, facts) {
+  if (!c) return c;
+  const allow = facts ? allowWords(facts) : null;
+  const fix = (x) => (typeof x === 'string' ? tidyText(x, allow) : x);
+  const out = { ...c };
+  for (const [k, v] of Object.entries(out)) {
+    if (typeof v === 'string') out[k] = fix(v);
+    else if (Array.isArray(v)) out[k] = v.map((x) => (typeof x === 'string' ? (k === 'pamus_diag' && x.includes('|') ? `${x.split('|')[0]}|${fix(x.split('|').slice(1).join('|'))}` : fix(x)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([kk, vv]) => [kk, kk === 'area' || kk === 'stage' ? vv : fix(vv)])) : x));
   }
   return out;
 }
@@ -1371,7 +1388,7 @@ export function reportHtml(settings, r, facts, c, opts = {}) {
   const hw = facts.homework || {};
   const ach = `${p(c.overview)}${homeworkChart(facts.homework, W)}${areas}<div class="chips">${hw.rate != null ? `<span class="chip">숙제 완료율 ${hw.rate}%${hw.prev_rate != null ? ` <small>(${prevWord(W)} ${hw.prev_rate}%)</small>` : ''}</span>` : ''}${facts.progress_rate != null ? `<span class="chip">계획 진도 달성 ${facts.progress_rate}%</span>` : ''}</div>`;
   // 목록 칸마다 이름은 한 번만
-  c = toHaeyo(c);
+  c = toHaeyo(c, facts);
   for (const k of ['strengths', 'growth', 'practice', 'weak_concepts', 'home_tips']) if (Array.isArray(c[k])) [c[k]] = nameOnce([c[k]], facts.student);
   const academy = `${c.academy_done.length ? `<h3>이번 기간 학원에서 지도한 내용</h3>${ul(c.academy_done)}` : ''}${c.academy_plan.length ? `<h3>앞으로 지도할 계획</h3>${ul(c.academy_plan)}` : ''}`;
   const photos = (facts.media || []).length ? `<div class="photos">${facts.media.map((t) => `<img src="/m/${esc(t)}" loading="lazy" alt="">`).join('')}</div>` : '';
