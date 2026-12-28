@@ -17,115 +17,526 @@ export const SERIES = [
   "step": 1,
   "range": "150~310L",
   "writing": "Sentence Builder 따라 쓰기 · Unscramble 문장 배열하기",
-  "fromWorkbook": false,
+  "fromWorkbook": true,
   "books": [
    {
-    "title": "Biscuit",
-    "lexile": "190L"
-   },
-   {
-    "title": "Biscuit Finds a Friend",
-    "lexile": "210L"
-   },
-   {
-    "title": "Bathtime for Biscuit",
-    "lexile": "150L"
-   },
-   {
-    "title": "Biscuit's New Trick",
-    "lexile": "160L"
-   },
-   {
-    "title": "Biscuit Wants to Play",
-    "lexile": "170L"
-   },
-   {
-    "title": "Biscuit Goes to School",
-    "lexile": "160L"
-   },
-   {
-    "title": "Biscuit's Big Friend",
-    "lexile": "250L"
-   },
-   {
-    "title": "Biscuit Wins a Prize",
-    "lexile": "190L"
-   },
-   {
-    "title": "Biscuit and the Baby",
-    "lexile": "170L"
+    "title": "Biscuit Feeds the Pets",
+    "lexile": "230L",
+    "words": [
+     "feed",
+     "kitten",
+     "puppy",
+     "bowl",
+     "ready"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you helped Mrs. Gray, which pet would you feed? (Mrs. Gray를 돕는다면 어떤 동물에게 먹이를 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you help at home? (집에서 어떻게 도와요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why is it important to feed pets on time? (반려동물에게 제때 먹이를 주는 것은 왜 중요할까요?)"
+     }
+    ]
    },
    {
     "title": "Biscuit Visits the Big City",
-    "lexile": "230L"
-   },
-   {
-    "title": "Biscuit's Day at the Farm",
-    "lexile": "260L"
-   },
-   {
-    "title": "Biscuit and the Little Pup",
-    "lexile": "240L"
-   },
-   {
-    "title": "Biscuit Takes a Walk",
-    "lexile": "140L"
-   },
-   {
-    "title": "Biscuit Meets the Class Pet",
-    "lexile": "210L"
-   },
-   {
-    "title": "Biscuit and the Lost Teddy Bear",
-    "lexile": "210L"
-   },
-   {
-    "title": "Biscuit Plays Ball",
-    "lexile": "180L"
-   },
-   {
-    "title": "Biscuit in the Garden",
-    "lexile": "250L"
-   },
-   {
-    "title": "Biscuit Loves the Library",
-    "lexile": "230L"
-   },
-   {
-    "title": "Biscuit Goes Camping",
-    "lexile": "230L"
-   },
-   {
-    "title": "Biscuit Feeds the Pets",
-    "lexile": "230L"
-   },
-   {
-    "title": "Biscuit Flies a Kite",
-    "lexile": "190L"
-   },
-   {
-    "title": "Biscuit and the Big Parade!",
-    "lexile": "230L"
-   },
-   {
-    "title": "Biscuit's Snow Day Race",
-    "lexile": "220L"
-   },
-   {
-    "title": "Biscuit Visits the Firehouse",
-    "lexile": "310L"
+    "lexile": "230L",
+    "words": [
+     "city",
+     "building",
+     "people",
+     "visit",
+     "fountain",
+     "everyone"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you see in the big city? (큰 도시에 가면 무엇을 보고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "Where do you go with your family? (가족과 어디에 가요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit need to stay close? (Biscuit은 왜 가까이 붙어 있어야 했을까요?)"
+     }
+    ]
    },
    {
     "title": "Biscuit and the Great Fall Day",
-    "lexile": "250L"
+    "lexile": "250L",
+    "words": [
+     "fall",
+     "great",
+     "apple",
+     "basket",
+     "caterpillar",
+     "squirrel"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you do on a fall day? (가을날에 무엇을 하고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What fruit do you like to pick? (어떤 과일을 따 보고 싶어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did friends help fill the basket? (친구들은 바구니를 채우는 걸 어떻게 도왔을까요?)"
+     }
+    ]
    },
    {
-    "title": "Biscuit Loves the Park",
-    "lexile": "220L"
+    "title": "Biscuit's Snow Day Race",
+    "lexile": "220L",
+    "words": [
+     "snow",
+     "build",
+     "shovel",
+     "ready",
+     "hold on",
+     "treat"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you had a sled, where would you go? (썰매가 있다면 어디로 타고 갈래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to do on a snow day? (눈 오는 날 무엇을 하고 싶어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit jump on the sled? (Biscuit은 왜 썰매에 올라탔을까요?)"
+     }
+    ]
    },
    {
-    "title": "Biscuit and the Little Llamas",
-    "lexile": "290L"
+    "title": "Biscuit and the Big Parade!",
+    "lexile": "230L",
+    "words": [
+     "parade",
+     "march",
+     "fire truck",
+     "firefighter",
+     "juggler",
+     "balloon"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were in a parade, what would you do? (퍼레이드에 나간다면 무엇을 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like to watch? (무엇을 구경하는 게 좋아요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did Biscuit help at the parade? (Biscuit은 퍼레이드에서 어떻게 도움이 되었나요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit in the Garden",
+    "lexile": "250L",
+    "words": [
+     "garden",
+     "visit",
+     "flower",
+     "plant",
+     "butterfly",
+     "hungry"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you plant in a garden? (정원에 무엇을 심고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you see outside your house? (집 밖에서 무엇을 볼 수 있어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did the little birds need seeds? (작은 새들은 왜 씨앗이 필요했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit",
+    "lexile": "190L",
+    "words": [
+     "snack",
+     "hear",
+     "story",
+     "blanket",
+     "tuck in",
+     "sleepy"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were Biscuit, what would you want before bed? (내가 Biscuit이라면 자기 전에 무엇을 원할까요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do before you go to bed? (자기 전에 무엇을 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit want so many things? (Biscuit은 왜 이렇게 많은 걸 원했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Finds a Friend",
+    "lexile": "210L",
+    "words": [
+     "bone",
+     "duck",
+     "lost",
+     "bring",
+     "shake",
+     "good-bye"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you found a lost duck, what would you do? (길 잃은 오리를 찾으면 어떻게 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you make a new friend? (새 친구를 어떻게 사귀어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit bring the duck back to the pond? (Biscuit은 왜 오리를 연못에 데려다주었을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Bathtime for Biscuit",
+    "lexile": "150L",
+    "words": [
+     "bath",
+     "clean",
+     "climb",
+     "sprinkler",
+     "flower bed",
+     "towel"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were Biscuit, where would you hide? (내가 Biscuit이라면 어디에 숨을래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "Do you like bath time? Why? (목욕 시간을 좋아해요? 왜요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why didn't Biscuit want a bath? (Biscuit은 왜 목욕하기 싫었을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit's New Trick",
+    "lexile": "160L",
+    "words": [
+     "learn",
+     "trick",
+     "fetch",
+     "ready",
+     "roll over",
+     "bring back"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What new trick would you teach Biscuit? (Biscuit에게 어떤 새 재주를 가르쳐 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What new thing did you learn? (내가 새로 배운 것은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did Biscuit learn the trick in the end? (Biscuit은 결국 어떻게 재주를 배웠나요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Goes to School",
+    "lexile": "160L",
+    "words": [
+     "stay",
+     "pond",
+     "story",
+     "snack",
+     "teacher",
+     "class"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If your pet came to school, what would happen? (내 반려동물이 학교에 오면 어떤 일이 생길까요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you like at school? (학교에서 무엇이 좋아요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit go to school? (Biscuit은 왜 학교에 갔을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Wins a Prize",
+    "lexile": "190L",
+    "words": [
+     "pet show",
+     "prize",
+     "sweet",
+     "hold still",
+     "roll over",
+     "judge"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What prize would you give Biscuit? (Biscuit에게 어떤 상을 주고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "When did you do your best? (내가 최선을 다했던 때는 언제예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit get a prize? (Biscuit은 왜 상을 받았을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit's Big Friend",
+    "lexile": "250L",
+    "words": [
+     "carry",
+     "stick",
+     "tug",
+     "dish",
+     "fetch",
+     "fence"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you play with a big friend? (몸집이 큰 친구와 무엇을 하고 놀래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What can you do well? (내가 잘하는 것은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Biscuit is small. Can he still be a good friend? Why? (Biscuit은 작아요. 그래도 좋은 친구가 될 수 있을까요? 왜요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Visits the Firehouse",
+    "lexile": "310L",
+    "words": [
+     "firehouse",
+     "firefighter",
+     "shiny",
+     "helmet",
+     "fire truck",
+     "ladder"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were a firefighter, what would you do? (내가 소방관이라면 무엇을 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you want to be? (나중에 무엇이 되고 싶어요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why are firefighters important? (소방관은 왜 중요할까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit and the Baby",
+    "lexile": "170L",
+    "words": [
+     "quiet",
+     "rattle",
+     "bunny",
+     "still",
+     "blanket",
+     "booties"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you give the baby? (아기에게 무엇을 주고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "How do you act when a baby is sleeping? (아기가 잘 때 어떻게 행동해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why did Biscuit have to wait to meet the baby? (Biscuit은 왜 아기를 만나기까지 기다려야 했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit's Day at the Farm",
+    "lexile": "260L",
+    "words": [
+     "farm",
+     "feed",
+     "pigpen",
+     "empty",
+     "piglet",
+     "sheep"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "Which farm animal would you take care of? (어떤 농장 동물을 돌보고 싶어요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What animal have you seen on a farm? (농장에서 본 동물은 뭐예요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did Biscuit help on the farm? (Biscuit은 농장에서 어떻게 도왔나요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Plays Ball",
+    "lexile": "180L",
+    "words": [
+     "begin",
+     "watch",
+     "play ball",
+     "can't",
+     "again",
+     "come back"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you were Biscuit, what would you do with the ball? (내가 Biscuit이라면 공으로 무엇을 할래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What game do you like to play? (어떤 놀이를 좋아해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why couldn't Biscuit play ball? (Biscuit은 왜 공놀이에 끼지 못했을까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Goes Camping",
+    "lexile": "230L",
+    "words": [
+     "camping",
+     "flashlight",
+     "blanket",
+     "firefly",
+     "curl up",
+     "perfect"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What would you take on a camping trip? (캠핑을 간다면 무엇을 챙길래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What sounds do you hear at night? (밤에 어떤 소리가 들려요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why was the rain okay in the end? (마지막에 비가 와도 괜찮았던 이유는 뭘까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit Loves the Library",
+    "lexile": "230L",
+    "words": [
+     "special",
+     "library",
+     "dinosaur",
+     "puppet",
+     "listen",
+     "librarian"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "What book would you read to Biscuit? (Biscuit에게 어떤 책을 읽어 줄래요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What kind of books do you like? (어떤 책을 좋아해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "Why is the library a special place? (도서관은 왜 특별한 곳일까요?)"
+     }
+    ]
+   },
+   {
+    "title": "Biscuit and the Lost Teddy Bear",
+    "lexile": "210L",
+    "words": [
+     "butterfly",
+     "teddy bear",
+     "someone",
+     "lose",
+     "truck",
+     "box"
+    ],
+    "qs": [
+     {
+      "tag": "상상",
+      "q": "If you lost your teddy bear, how would you feel? (내 곰 인형을 잃어버리면 어떤 기분일까요?)"
+     },
+     {
+      "tag": "적용",
+      "q": "What do you do when you find something lost? (잃어버린 물건을 찾으면 어떻게 해요?)"
+     },
+     {
+      "tag": "종합",
+      "q": "How did Biscuit find the owner? (Biscuit은 주인을 어떻게 찾았나요?)"
+     }
+    ]
    }
   ]
  },
