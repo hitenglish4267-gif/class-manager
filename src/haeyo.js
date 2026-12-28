@@ -84,6 +84,15 @@ export function tidyText(text, allow) {
     const keep = sents.filter((s) => !(s.match(/[A-Za-z][A-Za-z'\-]*/g) || []).some((w) => bad(w) && new RegExp(`${w}[가-힣]`).test(s)));
     t = (keep.length ? keep : sents).join(' ');
     t = t.replace(/[A-Za-z][A-Za-z'\-]*/g, (w) => (bad(w) ? '' : w));
+    // 혼자 떨어진 소문자 영어 단어(예: "rat")는 '단어·표현·패턴·소리' 같은 말 뒤에서 소개할 때나 따옴표 안일 때만 남겨요
+    t = t.replace(/(^|[^A-Za-z'\-,\s]\s*|[가-힣]\s+)([a-z][a-z'\-]*)(?=\s*[가-힣.,!?]|$)/g, (m, pre, w, off, all) => {
+      if (KEEP_EN.has(w)) return m;
+      const before = all.slice(Math.max(0, off - 12), off + pre.length);
+      const around = all.slice(Math.max(0, off - 1), off + m.length + 1);
+      const phrase = /[A-Za-z]\s*,?\s*$/.test(all.slice(0, off + pre.length)) || /^\s*,?\s*[A-Za-z]/.test(all.slice(off + m.length));
+      if (phrase || /["'“‘]/.test(around) || /(단어|표현|패턴|문장|소리|발음|대명사|동사|명사|형용사|부사|전치사|접속사|구문|사이트워드)\s*$/.test(before.replace(/\s+$/, '') + ' ')) return m;
+      return pre;
+    });
   }
   return t.replace(/\(\s*\)/g, '').replace(/[ \t]{2,}/g, ' ').replace(/\s+([.,!?])/g, '$1').trim();
 }
