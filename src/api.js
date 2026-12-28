@@ -15,6 +15,8 @@ import { mediaStart, mediaPart, mediaComplete, mediaDelete, mediaList, r2Ready }
 import { pamusDay, savePamusGrades, savePamusAreas, savePamusTrack, savePamusStyle, loadChips, saveChip, TRACKS } from './pamus.js';
 import { evalDay, saveEvalMarks, saveDayNote, saveEvalDayItems, processQueue, contentOf, cleanContent, ruleWrite, reportHtml, reportText, growthSettings, periodFor, polishComment, polishField, polishAll, NOTE_FIELDS, EVAL_MARKS, oneWeek, REPORT_KIND, MSG_KIND, periodOfKind, ensureReports, planFor, extTestsFor, removeSkipped, homeShown, planText, autoPlan, PLAN_FIELDS } from './growth.js';
 
+import { readingBooks, readingList, readingSave } from './reading.js';
+
 const SESSION_DAYS = 60;
 
 // ───────── 로그인 ─────────
@@ -1075,6 +1077,9 @@ export async function handleApi(request, env, ctx, url, version) {
       else await run(env, 'INSERT INTO ext_tests (student_id, date, name, areas, teacher_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)', Number(body.student_id), body.date, name, JSON.stringify(areas), me.id || null, now);
       return { ok: true };
     },
+    'GET /api/reading/books': () => readingBooks(),
+    'GET /api/reading': async () => { await assertStudent(env, me, url.searchParams.get('student_id')); return { list: await readingList(env, url.searchParams.get('student_id')) }; },
+    'POST /api/reading': async () => { await assertStudent(env, me, body.student_id); return readingSave(env, me, body); },
     'GET /api/report': () => reportGet(env, me, url),
     'POST /api/report/edit': () => reportEdit(env, me, body),
     'POST /api/report/regenerate': () => reportRegenerate(env, me, body),
