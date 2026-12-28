@@ -11,13 +11,14 @@ export const GROWTH_KINDS = ['growth', 'growth1', 'growth_m', 'growth_q'];
 
 export const ATT_LABEL = { present: '출석', late: '지각', absent: '결석' };
 export const HW_LABEL = { done: '완료', partial: '미흡', missing: '미제출' };
-export const TEST_LABEL = { good: '좋음', retest: '재시험' };
+export const TEST_LABEL = { good: '좋음', retest: '재시험', nostudy: '공부 안 해 와서 시험 못 봄' };
 
 function fmtNum(n) { return n == null || n === '' ? '' : String(+Number(n).toFixed(1)); }
 /** 시험 한 줄: "Voca 18/20 (좋음), Weekly 45/50 (재시험)" */
 export function testText(tests) {
   return (tests || []).filter((t) => t.correct != null || t.result).map((t) => {
     const score = t.correct != null && t.total ? `${fmtNum(t.correct)}/${fmtNum(t.total)}` : t.correct != null ? `${fmtNum(t.correct)}점` : '';
+    if (t.result === 'nostudy') return `${t.kind} 시험 못 봄 (공부 안 해 옴)`;
     const res = TEST_LABEL[t.result] ? ` (${TEST_LABEL[t.result]})` : '';
     return `${t.kind} ${score}${res}`.replace(/\s+/g, ' ').trim();
   }).join(', ');
@@ -95,7 +96,8 @@ export function dailyVars(settings, env, cls, st, date) {
     마무리: cushion(settings, 'end', seed, base),
     출석멘트: day.att === 'late' ? cushion(settings, 'att_late', seed, base) : day.att === 'absent' ? cushion(settings, 'att_absent', seed, base) : '',
     시험: testText(st.tests),
-    시험멘트: (st.tests || []).some((t) => t.result === 'retest') ? cushion(settings, 'test_retest', seed, base)
+    시험멘트: (st.tests || []).some((t) => t.result === 'nostudy') ? cushion(settings, 'test_nostudy', seed, base)
+      : (st.tests || []).some((t) => t.result === 'retest') ? cushion(settings, 'test_retest', seed, base)
       : (st.tests || []).some((t) => t.result === 'good') ? cushion(settings, 'test_good', seed, base) : '',
     숙제멘트: day.hw === 'done' ? cushion(settings, 'hw_done', seed, base)
       : day.hw === 'partial' ? cushion(settings, 'hw_partial', seed, base)
@@ -152,7 +154,8 @@ async function periodVars(env, settings, kind, ref) {
       testParts.push(`${kind} ${avg != null ? `평균 ${avg}%` : ''} (${arr.length}회)`.replace(/\s+/g, ' '));
     }
     const retests = tlist.filter((t) => t.result === 'retest').length;
-    const testSummary = testParts.length ? testParts.join(', ') + (retests ? ` · 재시험 ${retests}회` : '') : '';
+    const nostudy = tlist.filter((t) => t.result === 'nostudy').length;
+    const testSummary = testParts.length ? testParts.join(', ') + (retests ? ` · 재시험 ${retests}회` : '') + (nostudy ? ` · 공부 안 해 와서 못 본 시험 ${nostudy}회` : '') : '';
     const cnt = { present: 0, late: 0, absent: 0, done: 0, partial: 0, missing: 0 };
     for (const r of rows) { if (r.att in cnt) cnt[r.att]++; if (r.hw in cnt) cnt[r.hw]++; }
     const total = cnt.done + cnt.partial + cnt.missing;
@@ -181,6 +184,7 @@ async function periodVars(env, settings, kind, ref) {
     if (cnt.partial) lack.push(`숙제 미흡 ${cnt.partial}회`);
     if (cnt.absent) lack.push(`결석 ${cnt.absent}회`);
     if (retests) lack.push(`재시험 ${retests}회`);
+    if (nostudy) lack.push(`준비가 안 되어 못 본 시험 ${nostudy}회`);
     out.push({
       student: { id: s.id, name: s.name, phone: s.phone, msg_style: s.msg_style, class_id: s.class_id },
       vars: {

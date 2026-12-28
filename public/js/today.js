@@ -462,7 +462,7 @@ function testBlock(c, s) {
   const wrap = h('div', { class: 'tests' });
   const totalKey = (kind) => `cm_total:${c.id}:${kind}`;
   function autoResult(t) {
-    if (t.manual) return;
+    if (t.manual || t.result === 'nostudy') return;
     const cor = Number(t.correct), tot = Number(t.total);
     if (t.correct === '' || t.total === '' || !tot) return;
     t.result = (cor / tot) * 100 >= pass ? 'good' : 'retest';
@@ -483,8 +483,10 @@ function testBlock(c, s) {
       const paintRes = () => {
         const tot = Number(t.total);
         pct.textContent = t.correct !== '' && tot ? `${Math.round((Number(t.correct) / tot) * 100)}%` : '';
-        resBox.replaceChildren(...[['good', '좋음', 'ok'], ['retest', '재시험', 'bad']].map(([v, l, tone]) => h('button', { class: tone, 'aria-pressed': String(t.result === v), onclick: () => {
-          t.result = t.result === v ? '' : v; t.manual = true; paintRes(); dirty(c);
+        resBox.replaceChildren(...[['good', '좋음', 'ok'], ['retest', '재시험', 'bad'], ['nostudy', '공부 안 해 와서 못 봄', 'bad']].map(([v, l, tone]) => h('button', { class: tone, 'aria-pressed': String(t.result === v), onclick: () => {
+          t.result = t.result === v ? '' : v; t.manual = true;
+          if (t.result === 'nostudy') { t.correct = ''; const ci = wrap.querySelector(`[data-kind="${CSS.escape(t.kind)}"] input`); if (ci) ci.value = ''; }
+          paintRes(); dirty(c);
         } }, l)));
       };
       const num = (key, ph) => h('input', { class: 'input test-num', inputmode: 'decimal', placeholder: ph, value: t[key] === '' || t[key] == null ? '' : String(t[key]), oninput: (e) => {
