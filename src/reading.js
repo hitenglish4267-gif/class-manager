@@ -3,6 +3,8 @@
 import { all, first, run, getSettings } from './db.js';
 import { bad, HttpError, randomToken, kstNow } from './util.js';
 import { SERIES, STEPS, lexileOf, nextBookOf, findBook } from './reading-books.js';
+import { tidyText, allowWords, memoSentence } from './haeyo.js';
+import { growthSettings } from './growth.js';
 
 export const RATING_ROWS = [
   ['vocab', '단어 익히기'], ['read', '소리 내어 읽기'], ['understand', '내용 이해'], ['write', '문장 쓰기'], ['attitude', '숙제 · 수업 태도'],
@@ -23,7 +25,7 @@ function clean(body) {
     series, book: TXT(d.book, 80), lexile: TXT(d.lexile, 30), step: step >= 1 && step <= 5 ? step : (series ? SERIES.find((s) => s.id === series).step : 0),
     from: /^\d{4}-\d{2}-\d{2}$/.test(String(d.from || '')) ? d.from : '', to: /^\d{4}-\d{2}-\d{2}$/.test(String(d.to || '')) ? d.to : '',
     words: TXT(d.words, 200), grammar: TXT(d.grammar, 200), writing: TXT(d.writing, 200), ratings,
-    hq: TXT(d.hq, 200), ha: TXT(d.ha, 300), comment: TXT(d.comment, 500), next_book: TXT(d.next_book, 80), goal: TXT(d.goal, 120),
+    htag: ['사실', '상상', '적용', '종합', '생각'].includes(d.htag) ? d.htag : '', hq: TXT(d.hq, 200), ha: TXT(d.ha, 300), comment: TXT(d.comment, 500), next_book: TXT(d.next_book, 80), goal: TXT(d.goal, 120),
   };
 }
 
@@ -52,6 +54,43 @@ export async function readingSave(env, me, body) {
   const token = randomToken(20).replace(/[^A-Za-z0-9]/g, '').slice(0, 20) || String(Date.now());
   const res = await run(env, 'INSERT INTO reading_reports (token, student_id, data, teacher_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', token, sid, JSON.stringify(d), me.id || null, now, now);
   return { ok: true, id: res.meta && res.meta.last_row_id, token, data: d };
+}
+
+// ───────── 선생님 한마디 AI로 쓰기 ─────────
+const COMMENT_RULES = `당신은 초등 영어학원 선생님입니다. 원서 한 권을 끝낸 아이에 대해 학부모님께 드리는 "선생님 한마디"를 씁니다.
+규칙:
+- 2~3문장, 모두 "~해요/~했어요" 말투. 존댓말.
+- 아이 이름은 성을 빼고 한 번만 씁니다. (예: 민혁이는)
+- 첫 문장은 잘한 점(매우 잘함·잘함 항목, 책 내용·단어·질문에 대한 대답)을 구체적으로 칭찬합니다.
+- "보통" 항목은 부족하다고 쓰지 말고 "~을 연습하고 있어요"처럼 지금 노력하는 모습으로 씁니다.
+- 마지막에 다음 책에서 선생님이 어떻게 지도할지 한 문장. "도와줄게요"는 쓰지 말고 "꼼꼼히 지도하겠습니다"처럼 씁니다.
+- "점점 잘할 거예요" 같은 근거 없는 약속, 가족 이야기, 한자, 이모지, 느낌표는 쓰지 않습니다.
+- 책 제목과 핵심 단어 말고는 영어 단어를 섞지 않습니다.
+- 다듬은 문장만 출력합니다.`;
+const FALLBACK = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/google/gemma-4-26b-a4b-it'];
+const aiText = (r) => (typeof r === 'string' ? r : r?.response ?? r?.choices?.[0]?.message?.content ?? r?.result?.response);
+export async function readingComment(env, name, body) {
+  if (!env.AI) throw bad('Workers AI가 연결되지 않았어요');
+  const d = clean(body.data);
+  if (!d.book) throw bad('먼저 읽은 책을 골라 주세요');
+  const rated = RATING_ROWS.map(([k, label]) => (d.ratings[k] ? `${label}: ${RATING_LEVELS[d.ratings[k] - 1]}` : '')).filter(Boolean);
+  if (!rated.length && !d.ha && !d.comment) throw bad('학습 평가를 먼저 눌러 주세요');
+  const memo = d.comment ? memoSentence(d.comment) : '';
+  const facts = [`학생 이름: ${name}`, `읽은 책: ${d.book}`, d.words ? `핵심 단어: ${d.words}` : '', rated.length ? `학습 평가: ${rated.join(', ')}` : '',
+    d.hq ? `하브루타 질문: ${d.hq}` : '', d.ha ? `아이의 대답: ${d.ha}` : '', d.next_book ? `다음 책: ${d.next_book}` : '', memo ? `선생님 메모: ${memo}` : ''].filter(Boolean).join('\n');
+  const settings = await getSettings(env);
+  const g = growthSettings(settings);
+  let lastErr = null;
+  for (const model of [g.model, ...FALLBACK.filter((m) => m !== g.model)].filter(Boolean)) {
+    try {
+      const r = await env.AI.run(model, { messages: [{ role: 'system', content: COMMENT_RULES }, { role: 'user', content: facts }], max_tokens: 600, temperature: 0.5 });
+      let out = String(aiText(r) || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^["“']|["”']$/g, '').replace(/!+/g, '.').trim();
+      out = tidyText(out, allowWords({ book: d.book, words: d.words, next: d.next_book }));
+      if (out.length < 10) throw new Error('AI 답이 비어 있어요');
+      return { text: out.slice(0, 500) };
+    } catch (e) { lastErr = e; }
+  }
+  throw bad('AI가 지금 답을 못 했어요. 잠시 뒤 다시 눌러 주세요. ' + (lastErr ? lastErr.message : ''));
 }
 
 // ───────── 리포트 한 장 (HTML) ─────────
@@ -102,7 +141,7 @@ td{padding:1.6mm 0;border-bottom:1px solid #d5dbd6}
 td.c{text-align:center;width:15mm}
 .hv{border:1.4px dashed #8fb39a;border-radius:10px;padding:2.2mm 4.5mm 1.2mm;margin-top:3.5mm}
 .hv h2{margin:0}
-.hv .tag{font-size:11px;color:#4a514c;font-weight:500;margin-left:6px}
+.qt{font-size:11px;font-weight:700;color:#1f5a3c;background:#e3efe6;border-radius:5px;padding:1px 6px;margin-right:2px;vertical-align:2px}.hv .tag{font-size:11px;color:#4a514c;font-weight:500;margin-left:6px}
 .wl{border-bottom:1px solid #d5dbd6;min-height:8mm;padding:1.7mm 0 .8mm;color:#1a3a8a;font-size:14px;line-height:1.55}
 .cm .wl{min-height:8.5mm}
 .home ul{margin:1mm 0 0;padding-left:5mm;font-size:12.8px;line-height:1.8}
@@ -123,13 +162,13 @@ ${opts.tools ? '<div class="tools"><button onclick="print()">인쇄하기</butto
   <div class="meta">${line('이름', v(s.name))}${line('반', v(s.class_name))}${line('학습 기간', blank ? '' : esc([md(d.from), md(d.to)].filter(Boolean).join(' ~ ')))}${line('작성일', blank ? '' : esc(md(opts.date || '')))}</div>
   <div class="intro">원서 한 권을 끝낼 때마다 아이가 무엇을 읽고, 무엇을 할 수 있게 되었는지 정리해 보내드립니다. 집에서도 함께 읽어 보시고 많이 칭찬해 주세요.</div>
   <h2>이번에 배운 내용</h2>
-  ${line('읽은 책', v(d.book))}${line('핵심 단어', v(d.words))}${line('문장 · 문법', v(d.grammar))}${line('쓰기 활동', v(d.writing))}
+  ${line('읽은 책', v(d.book))}${line('핵심 단어', v(d.words))}${blank || d.grammar ? line('문장 · 문법', v(d.grammar)) : ''}${line('쓰기 활동', v(d.writing))}
   <div class="two">
     <div class="panel"><h2>지금 읽기 단계</h2><ul class="steps">${steps}</ul><div class="lex"><b>이번 책 렉사일</b><span>${v(d.lexile)}${blank ? 'L' : ''}</span></div></div>
     <div><table><thead><tr><th>학습 평가</th>${RATING_LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${ratingRows}</tbody></table></div>
   </div>
   <div class="hv"><h2>이번 책에서 나눈 하브루타 질문<span class="tag">질문으로 생각을 여는 리딩</span></h2>
-    <div class="wl"><b class="g">Q.</b> ${v(d.hq)}</div><div class="wl"><b class="g">A.</b> ${v(d.ha)}</div></div>
+    <div class="wl"><b class="g">Q.</b> ${!blank && d.htag ? `<span class="qt">${esc(d.htag)}</span> ` : ''}${v(d.hq)}</div><div class="wl"><b class="g">A.</b> ${v(d.ha)}</div></div>
   <h2>선생님 한마디</h2>
   <div class="cm">${blank ? '<div class="wl"></div><div class="wl"></div><div class="wl"></div>' : `<div class="wl">${comment}</div>`}</div>
   <div class="two">
