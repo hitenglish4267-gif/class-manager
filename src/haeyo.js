@@ -70,6 +70,15 @@ export function tidyText(text, allow) {
   if (!t) return t;
   t = memoSentence(t);
   for (const [re, to] of PROMISE) t = t.replace(re, to);
+  // 근거 없이 장담하는 말("점점 잘할 거예요", "곧 나아질 거예요")은 원장님 말투로 바꿔요
+  if (/(거예요|것이에요|것입니다|겁니다)/.test(t)) {
+    const SAFE = '시간이 지나면서 점차 나아지니 걱정하지 않으셔도 돼요.';
+    let used = false;
+    t = t.split(/(?<=[.!?])\s+/).map((x) => {
+      if (/(잘할|잘하게 될|나아질|좋아질|늘|성장할|해낼|익숙해질|자연스러워질|정확해질|탄탄해질|빨라질|수 있을|될)\s*(거예요|것이에요|것입니다|겁니다)/.test(x)) { if (used) return ''; used = true; return SAFE; }
+      return x;
+    }).filter(Boolean).join(' ');
+  }
   if (FOREIGN.test(t)) {
     FOREIGN.lastIndex = 0;
     // 다른 나라 글자가 섞인 문장은 빼요 (그 문장 하나뿐이면 글자만 빼요)
