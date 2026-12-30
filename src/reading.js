@@ -95,6 +95,60 @@ export async function readingComment(env, name, body) {
 
 // ───────── 리포트 한 장 (HTML) ─────────
 const md = (d) => (d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일` : '');
+// ───────── 그래프 (SVG) ─────────
+const SHORT_LABEL = { vocab: '단어 익히기', read: '소리 내어 읽기', understand: '내용 이해', write: '문장 쓰기', attitude: '숙제·태도' };
+function radarSvg(cur, prev) {
+  const W = 300, H = 154, cx = 150, cy = 84, R = 48;
+  const keys = RATING_ROWS.map(([k]) => k);
+  const pt = (i, r) => { const a = (-90 + i * 72) * Math.PI / 180; return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; };
+  const poly = (vals) => keys.map((k, i) => pt(i, (R * Math.max(0, vals[k] || 0)) / 3).map((n) => n.toFixed(1)).join(',')).join(' ');
+  let g = '';
+  for (let lv = 1; lv <= 3; lv++) g += `<polygon points="${keys.map((_, i) => pt(i, (R * lv) / 3).map((n) => n.toFixed(1)).join(',')).join(' ')}" fill="${lv === 3 ? '#f5f8f5' : 'none'}" stroke="#d5dfd8" stroke-width="1"/>`;
+  keys.forEach((_, i) => { const [x, y] = pt(i, R); g += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#d5dfd8"/>`; });
+  const hasPrev = prev && keys.some((k) => prev[k]);
+  if (hasPrev) g += `<polygon points="${poly(prev)}" fill="none" stroke="#c9a34a" stroke-width="1.6" stroke-dasharray="4 3"/>`;
+  g += `<polygon points="${poly(cur)}" fill="rgba(31,90,60,.22)" stroke="#1f5a3c" stroke-width="2"/>`;
+  keys.forEach((k, i) => { if (cur[k]) { const [x, y] = pt(i, (R * cur[k]) / 3); g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="#1f5a3c"/>`; } });
+  keys.forEach((k, i) => {
+    const [x, y] = pt(i, R + (i === 2 || i === 3 ? 8 : 17));
+    const anchor = Math.abs(x - cx) < 8 ? 'middle' : x > cx ? 'start' : 'end';
+    const lv = cur[k] ? RATING_LEVELS[cur[k] - 1] : '-';
+    const dy = i === 0 ? -6 : (i === 2 || i === 3) ? 4 : 0;
+    g += `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${anchor}" font-size="11.5" font-weight="700" fill="#1d221f">${SHORT_LABEL[k]}</text>`
+      + `<text x="${x.toFixed(1)}" y="${(y + dy + 13).toFixed(1)}" text-anchor="${anchor}" font-size="11" font-weight="700" fill="${cur[k] === 3 ? '#1f5a3c' : cur[k] === 2 ? '#3d7a55' : '#8a6a1f'}">${lv}</text>`;
+  });
+  const legend = `<g font-size="10" fill="#4a514c"><rect x="232" y="3" width="12" height="4" fill="#1f5a3c"/><text x="248" y="8">이번 책</text>${hasPrev ? '<line x1="232" y1="17" x2="246" y2="17" stroke="#c9a34a" stroke-width="1.6" stroke-dasharray="4 3"/><text x="248" y="20">지난 책</text>' : ''}</g>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="학습 평가 그래프">${g}${legend}</svg>`;
+}
+function lexNum(t) {
+  const s = String(t || '');
+  if (/^\s*BR/i.test(s)) return { v: 0, approx: false };
+  const r = s.match(/(\d+)\s*~\s*(\d+)/);
+  if (r) return { v: (Number(r[1]) + Number(r[2])) / 2, approx: true };
+  const m = s.match(/(\d+)/);
+  return m ? { v: Number(m[1]), approx: /약|시리즈/.test(s) } : null;
+}
+function lexSvg(hist) {
+  const pts = hist.map((h) => ({ ...h, L: lexNum(h.lexile) })).filter((h) => h.L).slice(-8);
+  const W = 300, H = 128, x0 = 34, x1 = 292, y0 = 14, y1 = 84;
+  if (!pts.length) return '';
+  const vals = pts.map((p) => p.L.v);
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - 60) / 100) * 100), hi = Math.ceil((Math.max(...vals) + 60) / 100) * 100;
+  const Y = (v) => y1 - ((v - lo) / (hi - lo || 1)) * (y1 - y0);
+  const X = (i) => (pts.length === 1 ? (x0 + x1) / 2 : x0 + 42 + (i * (x1 - x0 - 54)) / (pts.length - 1));
+  let g = '';
+  for (let v = lo; v <= hi; v += 100) g += `<line x1="${x0}" y1="${Y(v).toFixed(1)}" x2="${x1}" y2="${Y(v).toFixed(1)}" stroke="#e3e8e4"/><text x="${x0 - 5}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#7a827d">${v === 0 ? 'BR' : v + 'L'}</text>`;
+  g += `<polyline points="${pts.map((p, i) => `${X(i).toFixed(1)},${Y(p.L.v).toFixed(1)}`).join(' ')}" fill="none" stroke="#1f5a3c" stroke-width="2"/>`;
+  pts.forEach((p, i) => {
+    const last = i === pts.length - 1, x = X(i).toFixed(1), y = Y(p.L.v).toFixed(1);
+    g += `<circle cx="${x}" cy="${y}" r="${last ? 4.6 : 3.4}" fill="${p.L.approx ? '#fff' : last ? '#1f5a3c' : '#5f8f6e'}" stroke="#1f5a3c" stroke-width="1.6"/>`;
+    if (last || pts.length <= 5 || i % 2 === pts.length % 2) g += `<text x="${x}" y="${(Number(y) - 8).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="${last ? 800 : 600}" fill="${last ? '#1f5a3c' : '#4a514c'}">${p.L.v === 0 ? 'BR' : Math.round(p.L.v) + 'L'}</text>`;
+    const name = esc(String(p.book || '').replace(/^(Biscuit|Froggy|Fly Guy|Mercy Watson|Winnie)\b[:,]?\s*/i, (m) => m).slice(0, 13));
+    g += `<text transform="translate(${x},${y1 + 9}) rotate(-28)" text-anchor="end" font-size="8.6" fill="${last ? '#1f5a3c' : '#6b736e'}" font-weight="${last ? 700 : 400}">${name}${String(p.book || '').length > 13 ? '…' : ''}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="렉사일 성장 그래프">${g}</svg>`;
+}
+
 export function readingHtml(settings, s, d, opts = {}) {
   const blank = !!opts.blank;
   const step = blank ? 0 : Number(d.step) || 0;
@@ -148,6 +202,7 @@ h2{font-size:15.5px;margin:3.2mm 0 .3mm;color:#1f5a3c;font-weight:800}
 .path li span,.path li em,.path li .pin,.path li .nx{white-space:nowrap}.path li span{font-size:10.8px}.path li em{font-style:normal;font-size:11px;color:#1a3a8a;font-weight:700}
 .path li .pin,.path li .nx,.path li .ok{margin-left:auto;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px}
 .path li .pin{background:#1f5a3c;color:#fff}.path li .nx{background:#fff3d6;color:#8a5a00}.path li .ok{color:#1f5a3c;font-size:13px}
+.chart{border:1px solid #dfe6e1;border-radius:10px;padding:2.5mm 3.5mm 1mm}.chart h2{margin:0 0 1mm}.chart .tag,.hv .tag{font-size:11px;color:#4a514c;font-weight:500;margin-left:6px}h2.sm{font-size:13.5px;margin-top:2mm}
 .badges{display:flex;flex-wrap:wrap;gap:6px;margin:3mm 0 0}
 .badges span{background:#eef4ef;color:#1f5a3c;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600}
 .badges span:nth-child(2n){background:#fff3d6;color:#7a5200}.badges b{font-weight:800}
@@ -175,7 +230,7 @@ td.c{text-align:center;width:15mm}
 .sign p{margin:2mm 0 0;font-size:11.5px;color:#3a403c}
 .tools{max-width:210mm;margin:12px auto 0;display:flex;gap:8px;justify-content:flex-end;padding:0 8px}
 .tools button{font:inherit;border:0;background:#1f5a3c;color:#fff;border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer}
-body.blank .ln{min-height:8.1mm}body.blank .wl{min-height:8.4mm}body.blank .gap{min-height:1.5mm}body.blank .hv .wl{min-height:9mm}
+body:not(.blank) .page{padding-top:9mm;padding-bottom:8.5mm}body:not(.blank) .two{margin-top:2.2mm}body:not(.blank) .gap{min-height:2mm}body:not(.blank) .wl{min-height:7.2mm}body:not(.blank) h2{margin-top:2.6mm}body.blank .ln{min-height:8.1mm}body.blank .wl{min-height:8.4mm}body.blank .gap{min-height:1.5mm}body.blank .hv .wl{min-height:9mm}
 @media print{body{background:#fff}.page{margin:0;box-shadow:none;width:210mm;min-height:296.5mm}body.blank .page{height:296.5mm;overflow:hidden}.tools{display:none}}
 @media screen and (max-width:820px){.page{width:auto;min-height:auto;margin:8px;padding:18px 16px}.two,.meta{grid-template-columns:1fr;gap:4mm}h1{font-size:28px}}
 </style></head><body${blank ? ' class="blank"' : ''}>
@@ -184,21 +239,29 @@ ${opts.tools ? '<div class="tools"><button onclick="print()">인쇄하기</butto
   <div class="top"><div><div class="aca">${academy}</div><h1>리딩 리포트</h1></div><div class="step">STEP <i>${step || ''}</i></div></div>
   <div class="meta">${line('이름', v(s.name))}${line('반', v(s.class_name))}${line('학습 기간', blank ? '' : esc([md(d.from), md(d.to)].filter(Boolean).join(' ~ ')))}${line('작성일', blank ? '' : esc(md(opts.date || '')))}</div>
   ${badges}
-  <div class="intro">원서 한 권을 끝낼 때마다 읽은 책과 자란 점을 정리해 보내드립니다. 집에서도 많이 칭찬해 주세요.</div>
+  <div class="intro"${blank ? '' : ' hidden'}>원서 한 권을 끝낼 때마다 읽은 책과 자란 점을 정리해 보내드립니다. 집에서도 많이 칭찬해 주세요.</div>
   <h2>이번에 배운 내용</h2>
   ${line('읽은 책', v(d.book))}${line('핵심 단어', v(d.words))}${blank || d.grammar ? line('문장 · 문법', v(d.grammar)) : ''}${line('쓰기 활동', v(d.writing))}
+  ${blank ? '' : `<div class="two">
+    <div class="panel"><h2>리딩 성장 경로</h2><ul class="path">${pathRows}</ul></div>
+    <div class="chart"><h2>학습 평가</h2>${radarSvg(d.ratings || {}, st && st.prevRatings)}</div>
+  </div>
   <div class="two">
+    <div class="chart"><h2>렉사일 성장 그래프<span class="tag">읽은 책 순서</span></h2>${st && st.hist && st.hist.length ? lexSvg(st.hist) : lexSvg([{ book: d.book, lexile: d.lexile }])}</div>
+    <div><h2>다음 단계</h2>${line('다음 책', v(d.next_book))}${line('목표', v(d.goal))}<div class="home"><h2 class="sm">집에서 이렇게 도와주세요</h2><ul>${HOME_TIPS.map((t) => `<li>${t}</li>`).join('')}</ul></div></div>
+  </div>`}
+  ${blank ? `<div class="two">
     <div class="panel"><h2>리딩 성장 경로</h2><ul class="path">${pathRows}</ul><div class="lex"><b>이번 책 렉사일</b><span>${v(d.lexile)}${blank ? 'L' : ''}</span></div></div>
     <div><table><thead><tr><th>학습 평가</th>${RATING_LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${ratingRows}</tbody></table></div>
-  </div>
+  </div>` : ''}
   <div class="hv"><h2>이번 책에서 나눈 하브루타 질문<span class="tag">질문으로 생각을 여는 리딩</span></h2>
     <div class="wl"><b class="g">Q.</b> ${!blank && d.htag ? `<span class="qt">${esc(d.htag)}</span> ` : ''}${v(d.hq)}</div><div class="wl"><b class="g">A.</b> ${v(d.ha)}</div></div>
   <h2>선생님 한마디</h2>
   <div class="cm">${blank ? '<div class="wl"></div><div class="wl"></div><div class="wl"></div>' : `<div class="wl">${comment}</div>`}</div>
-  <div class="two">
+  ${blank ? `<div class="two">
     <div><h2>다음 단계</h2>${line('다음 책', v(d.next_book))}${line('목표', v(d.goal))}</div>
     <div class="home"><h2>집에서 이렇게 도와주세요</h2><ul>${HOME_TIPS.map((t) => `<li>${t}</li>`).join('')}</ul></div>
-  </div>
+  </div>` : ''}
   <div class="gap"></div><div class="sign"><div class="row">부모님 한마디 <u></u> 사인 <u class="s"></u></div><p>읽어 보신 뒤 사인하시고, 사진을 찍어 학원으로 보내주세요.</p></div>
 </div></body></html>`;
 }
@@ -223,9 +286,10 @@ export async function readingPage(env, request, token, me) {
   if (!r) return small('리딩 리포트', '<h2>리포트를 찾을 수 없어요</h2><p>링크를 다시 확인해 주세요.</p>', 404);
   const settings = await getSettings(env);
   const d = JSON.parse(r.data || '{}');
-  const past = await all(env, 'SELECT data FROM reading_reports WHERE student_id = ? AND id <= ?', r.student_id, r.id);
+  const past = await all(env, 'SELECT data FROM reading_reports WHERE student_id = ? AND id <= ? ORDER BY id', r.student_id, r.id);
   const pd = past.map((x) => { try { return JSON.parse(x.data || '{}'); } catch { return {}; } });
-  const stats = { count: pd.length, seriesDone: new Set(pd.map((x) => x.series).filter(Boolean)), inSeries: pd.filter((x) => x.series === d.series).length };
+  const stats = { count: pd.length, seriesDone: new Set(pd.map((x) => x.series).filter(Boolean)), inSeries: pd.filter((x) => x.series === d.series).length,
+    hist: pd.map((x) => ({ book: x.book, lexile: x.lexile })), prevRatings: pd.length > 1 ? pd[pd.length - 2].ratings : null };
   const html = () => new Response(readingHtml(settings, r, d, { tools: true, stats, date: String(r.created_at || '').slice(0, 10) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   if (me) return html();
   const last4 = String(r.phone || '').replace(/\D/g, '').slice(-4);
