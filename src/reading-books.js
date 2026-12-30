@@ -2975,6 +2975,10 @@ export const SERIES = [
  }
 ];
 
+// 리딩 성장 경로 순서 (쉬운 시리즈 → 어려운 시리즈)
+export const PATH = ['biscuit', 'elephant-piggie', 'fly-guy', 'froggy', 'winnie', 'mercy-watson'];
+SERIES.forEach((s) => { if (s.id === 'winnie') s.short = 'Winnie'; });
+
 export function findBook(seriesId, title) {
   const s = SERIES.find((x) => x.id === seriesId);
   if (!s) return { series: null, book: null };

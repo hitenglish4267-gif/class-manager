@@ -2,7 +2,7 @@
 
 import { all, first, run, getSettings } from './db.js';
 import { bad, HttpError, randomToken, kstNow } from './util.js';
-import { SERIES, STEPS, lexileOf, nextBookOf, findBook } from './reading-books.js';
+import { SERIES, STEPS, PATH, lexileOf, nextBookOf, findBook } from './reading-books.js';
 import { tidyText, allowWords, memoSentence } from './haeyo.js';
 import { growthSettings } from './growth.js';
 
@@ -103,7 +103,18 @@ export function readingHtml(settings, s, d, opts = {}) {
   const academy = esc(settings.academy || '파머스영어');
   const line = (label, val) => `<div class="ln"><b>${label}</b><span>${val}</span></div>`;
   const ratingRows = RATING_ROWS.map(([k, label]) => `<tr><td>${label}</td>${[1, 2, 3].map((n) => `<td class="c">${box(!blank && d.ratings && d.ratings[k] === n)}</td>`).join('')}</tr>`).join('');
-  const steps = STEPS.map((x) => `<li>${box(step === x.n)}<b>${x.name}</b><span>${x.desc}</span></li>`).join('');
+  const st = opts.stats || null;
+  const curIdx = PATH.indexOf(d.series);
+  const pathRows = PATH.map((id, i) => {
+    const se = SERIES.find((x) => x.id === id);
+    const done = !blank && st && st.seriesDone.has(id) && id !== d.series;
+    const now = !blank && id === d.series;
+    const next = !blank && curIdx >= 0 && i === curIdx + 1;
+    const mark = now ? '<span class="pin">지금 여기</span>' : done ? '<span class="ok">✓</span>' : next ? '<span class="nx">다음 목표</span>' : '';
+    const prog = now && st ? `<em>${se.books.length}권 중 ${st.inSeries}권째</em>` : '';
+    return `<li class="${now ? 'now' : done ? 'done' : ''}"><i></i><b>${esc(se.short || se.name)}</b>${prog || `<span>STEP ${se.step} · ${esc(se.range)}</span>`}${mark}</li>`;
+  }).join('');
+  const badges = blank || !st ? '' : `<div class="badges"><span>원서 <b>${st.count}권</b> 완독</span><span>지금 <b>STEP ${step || '-'}</b> · ${esc(STEPS[(step || 1) - 1].name)}</span>${d.lexile ? `<span>이번 책 <b>${esc(String(d.lexile).replace(/\s*\(시리즈\)/, ''))}</b></span>` : ''}${d.words ? `<span>핵심 단어 <b>${d.words.split(/\s*,\s*/).filter(Boolean).length}개</b> 익힘</span>` : ''}</div>`;
   const comment = blank ? '' : esc(d.comment).replace(/\n/g, '<br>');
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>${blank ? '리딩 리포트 양식' : `${esc(s.name)} 리딩 리포트 · ${esc(d.book)}`}</title>
@@ -128,6 +139,18 @@ h2{font-size:15.5px;margin:3.2mm 0 .3mm;color:#1f5a3c;font-weight:800}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:7mm;margin-top:3mm}
 .panel{background:#eef4ef;border-radius:10px;padding:3.5mm 4.5mm}
 .panel h2{margin-top:0}
+.path{list-style:none;margin:1.5mm 0 0;padding:0;position:relative}
+.path:before{content:'';position:absolute;left:5px;top:9px;bottom:9px;width:2px;background:#bcd3c2}
+.path li{position:relative;display:flex;align-items:center;gap:6px;font-size:12px;padding:.7mm 0 .7mm 18px;color:#4a514c}
+.path li i{position:absolute;left:0;top:50%;margin-top:-6px;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #9bb8a3}
+.path li.done i{background:#9bb8a3}.path li.now i{background:#1f5a3c;border-color:#1f5a3c;box-shadow:0 0 0 3px #cfe3d5}
+.path li b{color:#1d221f;font-weight:700;min-width:27mm}.path li.now b{color:#1f5a3c;font-weight:800}
+.path li span,.path li em,.path li .pin,.path li .nx{white-space:nowrap}.path li span{font-size:10.8px}.path li em{font-style:normal;font-size:11px;color:#1a3a8a;font-weight:700}
+.path li .pin,.path li .nx,.path li .ok{margin-left:auto;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px}
+.path li .pin{background:#1f5a3c;color:#fff}.path li .nx{background:#fff3d6;color:#8a5a00}.path li .ok{color:#1f5a3c;font-size:13px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin:3mm 0 0}
+.badges span{background:#eef4ef;color:#1f5a3c;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600}
+.badges span:nth-child(2n){background:#fff3d6;color:#7a5200}.badges b{font-weight:800}
 .steps{list-style:none;margin:1.5mm 0 0;padding:0}
 .steps li{display:flex;align-items:center;gap:7px;font-size:12.5px;padding:1mm 0}
 .steps li b{font-weight:800;width:8mm}.steps li span{color:#3a403c}
@@ -160,11 +183,12 @@ ${opts.tools ? '<div class="tools"><button onclick="print()">인쇄하기</butto
 <div class="page">
   <div class="top"><div><div class="aca">${academy}</div><h1>리딩 리포트</h1></div><div class="step">STEP <i>${step || ''}</i></div></div>
   <div class="meta">${line('이름', v(s.name))}${line('반', v(s.class_name))}${line('학습 기간', blank ? '' : esc([md(d.from), md(d.to)].filter(Boolean).join(' ~ ')))}${line('작성일', blank ? '' : esc(md(opts.date || '')))}</div>
-  <div class="intro">원서 한 권을 끝낼 때마다 아이가 무엇을 읽고, 무엇을 할 수 있게 되었는지 정리해 보내드립니다. 집에서도 함께 읽어 보시고 많이 칭찬해 주세요.</div>
+  ${badges}
+  <div class="intro">원서 한 권을 끝낼 때마다 읽은 책과 자란 점을 정리해 보내드립니다. 집에서도 많이 칭찬해 주세요.</div>
   <h2>이번에 배운 내용</h2>
   ${line('읽은 책', v(d.book))}${line('핵심 단어', v(d.words))}${blank || d.grammar ? line('문장 · 문법', v(d.grammar)) : ''}${line('쓰기 활동', v(d.writing))}
   <div class="two">
-    <div class="panel"><h2>지금 읽기 단계</h2><ul class="steps">${steps}</ul><div class="lex"><b>이번 책 렉사일</b><span>${v(d.lexile)}${blank ? 'L' : ''}</span></div></div>
+    <div class="panel"><h2>리딩 성장 경로</h2><ul class="path">${pathRows}</ul><div class="lex"><b>이번 책 렉사일</b><span>${v(d.lexile)}${blank ? 'L' : ''}</span></div></div>
     <div><table><thead><tr><th>학습 평가</th>${RATING_LEVELS.map((l) => `<th>${l}</th>`).join('')}</tr></thead><tbody>${ratingRows}</tbody></table></div>
   </div>
   <div class="hv"><h2>이번 책에서 나눈 하브루타 질문<span class="tag">질문으로 생각을 여는 리딩</span></h2>
@@ -199,7 +223,10 @@ export async function readingPage(env, request, token, me) {
   if (!r) return small('리딩 리포트', '<h2>리포트를 찾을 수 없어요</h2><p>링크를 다시 확인해 주세요.</p>', 404);
   const settings = await getSettings(env);
   const d = JSON.parse(r.data || '{}');
-  const html = () => new Response(readingHtml(settings, r, d, { tools: true, date: String(r.created_at || '').slice(0, 10) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  const past = await all(env, 'SELECT data FROM reading_reports WHERE student_id = ? AND id <= ?', r.student_id, r.id);
+  const pd = past.map((x) => { try { return JSON.parse(x.data || '{}'); } catch { return {}; } });
+  const stats = { count: pd.length, seriesDone: new Set(pd.map((x) => x.series).filter(Boolean)), inSeries: pd.filter((x) => x.series === d.series).length };
+  const html = () => new Response(readingHtml(settings, r, d, { tools: true, stats, date: String(r.created_at || '').slice(0, 10) }), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
   if (me) return html();
   const last4 = String(r.phone || '').replace(/\D/g, '').slice(-4);
   if (!last4) return html();
