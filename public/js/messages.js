@@ -21,22 +21,42 @@ function growthRef(d) {
   return sat;
 }
 
+function shiftMonth(ym, n) {
+  let y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7)) + n;
+  while (m < 1) { m += 12; y--; }
+  while (m > 12) { m -= 12; y++; }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+/** 월 선택 기본값: 고른 달이 없으면 성장 월간·분기는 지난달(리포트가 끝난 달), 월간은 이번 달 */
+function defaultMonth(kind) {
+  const saved = sessionStorage.getItem('cm_msg_month');
+  if (saved) return saved;
+  const now = kstToday().slice(0, 7);
+  return kind === 'growth_m' || kind === 'growth_q' ? shiftMonth(now, -1) : now;
+}
+
 export async function renderMessages(main) {
   let kind = sessionStorage.getItem('cm_msg_kind') || 'daily';
-  let ref = MONTHLY.includes(kind) ? (sessionStorage.getItem('cm_msg_month') || kstToday().slice(0, 7)) : kind === 'growth' ? growthRef(S.date) : kind === 'growth1' ? saturdayOf(S.date) : S.date;
+  let ref = MONTHLY.includes(kind) ? defaultMonth(kind) : kind === 'growth' ? growthRef(S.date) : kind === 'growth1' ? saturdayOf(S.date) : S.date;
   let data = null;
   const checks = {}; // 이번 화면에서 바꾼 체크 상태 (자동 저장)
   let sending = false;
 
   const seg = h('div', { class: 'seg' }, KINDS.map(([k, label]) => h('button', { 'aria-pressed': String(k === kind), onclick: async () => {
     await outbox.flushAll(); kind = k; sessionStorage.setItem('cm_msg_kind', k);
-    ref = MONTHLY.includes(k) ? (sessionStorage.getItem('cm_msg_month') || S.date.slice(0, 7)) : S.date;
+    ref = MONTHLY.includes(k) ? defaultMonth(k) : S.date;
     renderMessages(main);
   } }, label)));
   if (kind === 'sent') return renderSent(main, seg);
   if (kind === 'consult') return renderConsult(main, seg);
   const refInput = MONTHLY.includes(kind)
-    ? h('input', { type: 'month', class: 'input', style: { width: 'auto' }, value: ref, onchange: async (e) => { await outbox.flushAll(); sessionStorage.setItem('cm_msg_month', e.target.value); renderMessages(main); } })
+    ? (() => {
+      const go = async (ym) => { await outbox.flushAll(); sessionStorage.setItem('cm_msg_month', ym); renderMessages(main); };
+      return h('div', { class: 'datebar' },
+        h('button', { class: 'icon-btn', 'aria-label': '지난달', onclick: () => go(shiftMonth(ref, -1)) }, icon('left')),
+        h('span', { style: { fontWeight: 700, minWidth: '110px', textAlign: 'center', display: 'inline-block' } }, `${ref.slice(0, 4)}년 ${Number(ref.slice(5, 7))}월`),
+        h('button', { class: 'icon-btn', 'aria-label': '다음 달', onclick: () => go(shiftMonth(ref, 1)) }, icon('right')));
+    })()
     : h('div', { class: 'datebar' },
       h('button', { class: 'icon-btn', 'aria-label': '전날', onclick: async () => { await outbox.flushAll(); setDate(addDays(S.date, -1)); renderMessages(main); } }, icon('left')),
       h('input', { type: 'date', value: ref, onchange: async (e) => { await outbox.flushAll(); setDate(e.target.value); renderMessages(main); } }),
